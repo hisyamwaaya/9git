@@ -2,9 +2,21 @@
   "name": "9git",
   "version": "0.1.0",
   "private": true,
-  "description": "Router multi-akun GitHub: push otomatis memakai akun yang benar",
+  "description": "Seperti GitHub Desktop, tapi bisa banyak akun",
   "type": "module",
-  "bin": { "9git": "bin/9git.js" },
-  "scripts": { "start": "node bin/9git.js", "test": "node --test" },
-  "engines": { "node": ">=20" }
+  "bin": {
+    "9git": "bin/9git.js"
+  },
+  "scripts": {
+    "start": "node bin/9git.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hisyamwaaya/9git.git"
+  }
 }

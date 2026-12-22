@@ -1,0 +1,20 @@
+name: Usulan fitur
+description: Ide untuk membuat 9git lebih baik
+labels: [enhancement]
+body:
+  - type: textarea
+    id: masalah
+    attributes:
+      label: Masalah apa yang ingin diselesaikan?
+    validations:
+      required: true
+  - type: textarea
+    id: usulan
+    attributes:
+      label: Usulan Anda
+  - type: checkboxes
+    id: bantu
+    attributes:
+      label: Kontribusi
+      options:
+        - label: Saya mau mengerjakannya

@@ -2,6 +2,22 @@
 
 Seperti GitHub Desktop, tapi bisa banyak akun. Setiap akun login sekali, dan setiap repo punya akunnya sendiri.
 
+*A lightweight GitHub Desktop alternative for Windows with multiple accounts: each repo pushes as the right account. The interface is in Indonesian.*
+
+[![Tes](https://github.com/hisyamwaaya/9git/actions/workflows/test.yml/badge.svg)](https://github.com/hisyamwaaya/9git/actions/workflows/test.yml)
+
+## Pasang
+
+Butuh Windows, [Git for Windows](https://git-scm.com/download/win), dan [Node.js](https://nodejs.org) 20 atau lebih baru.
+
+```powershell
+git clone https://github.com/hisyamwaaya/9git.git
+cd 9git
+.\9git.cmd
+```
+
+Supaya perintah `9git` bisa dipanggil dari folder mana pun, jalankan `npm install -g .` di folder itu.
+
 ## Buka
 
 Klik dua kali `9git.cmd`, atau jalankan `9git` di terminal. Untuk ikon di Desktop: **Akun dan pengaturan** > **Buat ikon**.
@@ -46,3 +62,11 @@ Aturan ada di `~/.9git`. Opsi terminal dan VS Code hanya menambah satu baris `in
 - Publikasikan membuat repo di akun pribadi, belum di organisasi.
 
 Perintah terminal: `9git help`. Uji: `npm test`.
+
+## Kontribusi
+
+Kontribusi terbuka untuk siapa saja. Bagian **Belum ada** di atas bisa jadi titik awal. Baca [CONTRIBUTING.md](CONTRIBUTING.md) untuk memulai, dan [SECURITY.md](SECURITY.md) untuk melaporkan celah keamanan.
+
+9git adalah proyek independen dan tidak berafiliasi dengan GitHub.
+
+Lisensi: [MIT](LICENSE)
