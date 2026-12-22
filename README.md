@@ -37,6 +37,10 @@ Tanda di daftar repo: titik kuning berarti ada perubahan belum di-commit, panah 
 
 **Batalkan commit terakhir:** tombol **Batalkan** muncul di bawah daftar file selama commit itu belum di-push. Perubahannya tetap ada.
 
+**Simpan perubahan dulu (stash):** ada di menu **⋯**. Saat pindah branch dengan perubahan yang belum di-commit, 9git juga bertanya: simpan di branch lama, atau bawa ke branch tujuan.
+
+**Kelola branch:** pilihan terakhir di menu **Branch**. Di sana Anda bisa menggabungkan, mengganti nama, dan menghapus branch. Sebelum menggabungkan, 9git memberi tahu kalau akan ada konflik. Sebelum menghapus, 9git memberi tahu kalau ada commit yang akan hilang.
+
 **Deploy:** menu **Deploy** menunjukkan repo ini di-deploy di mana (Vercel, Netlify, Cloudflare, GitHub Pages, Render, dan lainnya), statusnya, dan link situsnya. Datanya dari laporan layanan itu ke GitHub untuk branch utama. Workflow GitHub Actions yang namanya mengandung deploy, hosting, atau publish juga dihitung. Kalau tidak terdeteksi, isi alamat situsnya di menu yang sama.
 
 **Actions:** kalau repo memakai GitHub Actions, menu **Actions** menampilkan hasil terbaru tiap workflow di branch yang sedang dibuka, termasuk job dan langkah yang gagal. Tanda silang merah di daftar repo berarti ada yang gagal.
@@ -59,7 +63,7 @@ Aturan ada di `~/.9git`. Opsi terminal dan VS Code hanya menambah satu baris `in
 ## Batasan
 
 - Hanya `github.com` lewat HTTPS. Remote SSH bisa diubah dengan satu klik.
-- Belum ada: pull request, stash, dan commit sebagian baris.
+- Belum ada: pull request, revert, dan commit sebagian baris.
 - Daftar clone menampilkan 100 repo terbaru per akun; sisanya bisa lewat URL.
 - Publikasikan membuat repo di akun pribadi, belum di organisasi.
 

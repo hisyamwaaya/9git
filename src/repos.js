@@ -71,7 +71,7 @@ function explain(r, username) {
   if (/Repository not found|repository .* not found/.test(t)) return `Repo tidak ditemukan, atau akun ${who} tidak punya akses. Coba ganti akun di bagian atas.`;
   if (/Authentication failed|could not read (Username|Password)/i.test(t)) return `Login akun ${who} gagal. Login ulang lewat menu Akun.`;
   if (/Could not resolve host|Failed to connect|Connection (timed out|was reset)/.test(t)) return 'Tidak bisa menghubungi GitHub. Cek koneksi internet.';
-  if (/would be overwritten/.test(t)) return 'Ada perubahan yang belum di-commit dan akan tertimpa. Commit dulu, lalu coba lagi.';
+  if (/would be overwritten/.test(t)) return 'Ada perubahan yang belum di-commit dan akan tertimpa. Commit atau simpan dulu, lalu coba lagi.';
   if (/Automatic merge failed|CONFLICT/.test(t)) return 'Ada konflik. Perbaiki file yang bertanda "konflik", lalu commit. Atau klik Batalkan merge.';
   if (/empty ident|tell me who you are|unable to auto-detect email/i.test(t)) return 'Nama dan email commit belum ada. Pilih akun untuk repo ini, atau isi lewat menu Akun > Identitas.';
   return t;
@@ -117,6 +117,70 @@ const branchName = async (dir, name) => {
   if (name.startsWith('-') || (await git(dir, ['check-ref-format', '--branch', name])).code) throw new UserError('Nama branch tidak valid.');
   return name;
 };
+
+const lines = (t) => t.split(/\r?\n/).filter(Boolean);
+const exists = async (dir, ref) => (await git(dir, ['show-ref', '--verify', '-q', ref])).code === 0;
+const currentBranch = async (dir) => (await git(dir, ['symbolic-ref', '-q', '--short', 'HEAD'])).out;
+/** Branch utama: dari GitHub bila diketahui, kalau tidak main atau master. */
+async function mainBranch(dir) {
+  const r = await git(dir, ['symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD']);
+  if (!r.code) return r.out.replace(/^origin\//, '');
+  for (const n of ['main', 'master']) if (await exists(dir, 'refs/heads/' + n)) return n;
+  return null;
+}
+async function localBranch(dir, name) {
+  name = await branchName(dir, name);
+  if (!await exists(dir, 'refs/heads/' + name)) throw new UserError('Branch tidak ditemukan di laptop.');
+  return name;
+}
+/** File yang akan bentrok bila digabung, tanpa menyentuh folder. Kosong juga bila Git terlalu lama untuk mengeceknya. */
+async function clashes(dir, theirs, base) {
+  const r = await git(dir, ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', ...(base ? ['--merge-base=' + base] : []), 'HEAD', theirs]);
+  return r.code === 1 ? [...new Set(r.out.split('\0').slice(1).filter(Boolean))] : [];
+}
+async function notMerging(dir) {
+  if (await merging(dir)) throw new UserError('Selesaikan atau batalkan merge dulu.');
+}
+
+// "git stash -u" membersihkan file baru lewat pathspec khusus, jadi mode pathspec literal harus mati di sini.
+const stashGit = (dir, args) => core.run('git', ['stash', ...args], { cwd: dir, env: { ...ENV, GIT_LITERAL_PATHSPECS: '0' } });
+async function stashes(dir) {
+  const r = await stashGit(dir, ['list', '--format=%H%x1f%cI%x1f%gs']);
+  return r.code ? [] : lines(r.out).map((l, i) => {
+    const [hash, at, text] = l.split('\x1f'), m = text.match(/^(?:WIP on|On) ([^:]+): (.*)$/);
+    return { hash, at, ref: `stash@{${i}}`, branch: m?.[1] ?? '', note: m?.[2] ?? text };
+  });
+}
+/** Nomor stash bisa bergeser, jadi selalu dicari ulang dari hash-nya. */
+async function stashOf(dir, hash) {
+  const hit = (await stashes(dir)).find((s) => s.hash === hash);
+  if (!hit) throw new UserError('Simpanan itu sudah tidak ada.');
+  return hit;
+}
+async function stashSave(dir) {
+  await notMerging(dir);
+  const s = await status(dir);
+  if (s.unborn) throw new UserError('Buat commit pertama dulu, baru bisa menyimpan perubahan.');
+  if (!s.files.length) throw new UserError('Tidak ada perubahan untuk disimpan.');
+  const nested = s.files.find((f) => f.path.endsWith('/'));
+  if (nested) throw new UserError(`${nested.path} adalah repo lain di dalam repo ini, jadi tidak bisa ikut disimpan.`);
+  const before = (await stashes(dir))[0]?.hash;
+  const r = await stashGit(dir, ['push', '-u', '-m', 'Disimpan dari 9git']);
+  const top = (await stashes(dir))[0]?.hash;
+  if (r.code || !top || top === before) throw new UserError(explain(r) || 'Perubahan gagal disimpan.');
+  return top;
+}
+async function stashPop(dir, hash) {
+  await notMerging(dir);
+  const s = await stashOf(dir, hash);
+  const fresh = (await git(dir, ['ls-tree', '-r', '--name-only', '-z', hash + '^3'])).out.split('\0').filter(Boolean);
+  const taken = fresh.find((f) => fs.lstatSync(path.join(dir, f), { throwIfNoEntry: false }));
+  if (taken) throw new UserError(`${taken} sudah ada di folder dan akan tertimpa. Pindahkan dulu file itu, lalu coba lagi.`);
+  const bad = await clashes(dir, hash, hash + '^1');
+  if (bad.length) throw new UserError(`Simpanan ini bentrok dengan isi branch sekarang di ${bad.slice(0, 3).join(', ')}. Buka di branch baru lewat menu Perubahan tersimpan.`);
+  const r = await stashGit(dir, ['pop', s.ref]);
+  if (r.code) throw new UserError(explain(r));
+}
 
 /** Commit terakhir bila masih aman dibatalkan: belum ada di GitHub dan bukan hasil merge. */
 async function undoable(dir) {
@@ -228,10 +292,10 @@ export const actions = {
 
   async repoStatus({ path: p }) {
     const dir = known(p);
-    const [i, s, m, refs, last] = await Promise.all([info(dir), status(dir), merging(dir),
-      must(dir, ['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes/origin']), undoable(dir)]);
+    const [i, s, m, refs, last, saved] = await Promise.all([info(dir), status(dir), merging(dir),
+      must(dir, ['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes/origin']), undoable(dir), stashes(dir)]);
     const names = refs.split(/\r?\n/).map((r) => r.replace(/^refs\/(heads|remotes\/origin)\//, '')).filter((n) => n && n !== 'HEAD');
-    return { ...i, ...s, merging: m, undo: m || !last ? null : { hash: last.hash, title: last.message.split('\n')[0] }, branches: [...new Set([s.branch, ...names])] };
+    return { ...i, ...s, merging: m, stashes: saved.map(({ hash, at, branch }) => ({ hash, at, branch })), undo: m || !last ? null : { hash: last.hash, title: last.message.split('\n')[0] }, branches: [...new Set([s.branch, ...names])] };
   },
 
   async repoDiff({ path: p, file }) {
@@ -342,11 +406,94 @@ export const actions = {
   }),
   async repoAbortMerge({ path: p }) { await must(known(p), ['merge', '--abort']); },
 
-  async repoBranch({ path: p, name, create }) {
+  /** Pindah branch. Dengan stash, perubahan ditinggal sebagai simpanan di branch lama. */
+  async repoBranch({ path: p, name, create, stash }) {
     const dir = known(p);
     name = await branchName(dir, name);
+    const saved = stash === true ? await stashSave(dir) : null;
     const r = await git(dir, ['switch', ...(create ? ['-c'] : []), name]);
+    if (!r.code) return;
+    if (saved) await stashPop(dir, saved);
+    throw new UserError(explain(r));
+  },
+  async repoBranches({ path: p }) {
+    const dir = known(p);
+    const [current, main, out] = await Promise.all([currentBranch(dir), mainBranch(dir),
+      must(dir, ['for-each-ref', '--sort=-committerdate', '--format=%(refname)%1f%(upstream)%1f%(upstream:track,nobracket)%1f%(committerdate:iso-strict)', 'refs/heads', 'refs/remotes/origin'])]);
+    const local = [], remote = [];
+    for (const l of lines(out)) {
+      const [ref, upstream, track, at] = l.split('\x1f'), name = ref.replace(/^refs\/(heads|remotes\/origin)\//, '');
+      if (name === 'HEAD') continue;
+      if (ref.startsWith('refs/heads/')) local.push({ name, at, local: true, current: name === current, main: name === main, upstream: !!upstream && track !== 'gone', gone: track === 'gone', ahead: +(track.match(/ahead (\d+)/)?.[1] ?? 0), behind: +(track.match(/behind (\d+)/)?.[1] ?? 0) });
+      else remote.push({ name, at, local: false, main: name === main });
+    }
+    return { current, branches: [...local, ...remote.filter((r) => !local.some((b) => b.name === r.name))] };
+  },
+  /** Yang akan terjadi bila branch digabung ke branch sekarang. */
+  async repoMergeInfo({ path: p, name }) {
+    const dir = known(p), ref = await mergeRef(dir, name);
+    return { count: +await must(dir, ['rev-list', '--count', 'HEAD..' + ref]), conflicts: await clashes(dir, ref) };
+  },
+  async repoMerge({ path: p, name, into }) {
+    const dir = known(p), ref = await mergeRef(dir, name);
+    await notMerging(dir);
+    if (into !== await currentBranch(dir)) throw new UserError('Branch yang dibuka sudah berganti. Cek lagi, lalu ulangi.');
+    // Tanpa ini, membatalkan merge bisa ikut menghapus perubahan yang belum di-commit.
+    if ((await status(dir)).files.some((f) => f.xy !== '??')) throw new UserError('Commit atau simpan dulu perubahan yang ada, baru gabungkan branch.');
+    const id = await identity(dir, (await info(dir)).account || core.load().default);
+    const r = await git(dir, [...id, 'merge', '-m', `Merge branch '${ref.replace(/^refs\/(heads|remotes)\//, '')}'`, ref]);
     if (r.code) throw new UserError(explain(r));
+  },
+  async repoBranchRename({ path: p, name, to }) {
+    const dir = known(p);
+    name = await localBranch(dir, name);
+    to = await branchName(dir, to);
+    if (name === to) return { published: false };
+    if (await exists(dir, 'refs/heads/' + to) || await exists(dir, 'refs/remotes/origin/' + to)) throw new UserError('Nama itu sudah dipakai branch lain.');
+    if (name === await mainBranch(dir) && await remoteUrl(dir)) throw new UserError('Branch utama harus diganti namanya lewat GitHub.');
+    const published = !(await git(dir, ['rev-parse', '-q', '--verify', name + '@{upstream}'])).code;
+    await must(dir, ['branch', '-m', name, to]);
+    if ((await git(dir, ['config', '--get', `branch.${to}.merge`])).out) await must(dir, ['branch', '--unset-upstream', to]);
+    return { published };
+  },
+  /** Berapa commit yang hanya ada di branch ini, sehingga hilang bila branch dihapus. */
+  async repoBranchInfo({ path: p, name }) {
+    const dir = known(p);
+    name = await localBranch(dir, name);
+    return { remote: await exists(dir, 'refs/remotes/origin/' + name), lost: await onlyHere(dir, name, false), lostAll: await onlyHere(dir, name, true) };
+  },
+  async repoBranchDelete({ path: p, name, remote, lost }) {
+    const dir = known(p);
+    name = await localBranch(dir, name);
+    if (name === await currentBranch(dir)) throw new UserError('Pindah ke branch lain dulu sebelum menghapus branch ini.');
+    if (name === await mainBranch(dir)) throw new UserError('Branch utama tidak bisa dihapus dari 9git.');
+    if (await onlyHere(dir, name, remote === true) > (Number(lost) || 0)) throw new UserError('Branch ini punya commit yang belum ada di tempat lain. Cek lagi sebelum menghapusnya.');
+    const hash = await must(dir, ['rev-parse', '--short', 'refs/heads/' + name]);
+    if (remote === true) await network(p, () => ['push', 'origin', '--delete', 'refs/heads/' + name]);
+    await must(dir, ['branch', '-D', name]);
+    return { hash };
+  },
+
+  async repoStash({ path: p }) { await stashSave(known(p)); },
+  async repoStashes({ path: p }) {
+    const dir = known(p);
+    return { stashes: await Promise.all((await stashes(dir)).map(async ({ ref, ...s }) =>
+      ({ ...s, files: (await stashGit(dir, ['show', '--include-untracked', '--name-only', '-z', ref])).out.split('\0').filter(Boolean) }))) };
+  },
+  /** Kembalikan simpanan ke branch sekarang, atau ke branch baru dari titik awalnya sehingga tidak mungkin bentrok. */
+  async repoStashPop({ path: p, hash, branch }) {
+    const dir = known(p);
+    if (!branch) return stashPop(dir, hash);
+    branch = await branchName(dir, branch);
+    await notMerging(dir);
+    if ((await status(dir)).files.length) throw new UserError('Commit atau simpan dulu perubahan yang ada.');
+    if (await exists(dir, 'refs/heads/' + branch)) throw new UserError('Nama itu sudah dipakai branch lain.');
+    const r = await stashGit(dir, ['branch', branch, (await stashOf(dir, hash)).ref]);
+    if (r.code) throw new UserError(explain(r));
+  },
+  async repoStashDrop({ path: p, hash }) {
+    const dir = known(p);
+    await must(dir, ['stash', 'drop', '-q', (await stashOf(dir, hash)).ref]);
   },
 
   async repoLog({ path: p }) {
@@ -423,4 +570,14 @@ export const actions = {
 /** Tambah rute khusus hanya bila aturan yang ada akan memilih akun lain. */
 async function route(target, username) {
   if (((await core.which(`https://github.com/${target}.git`)) || '').toLowerCase() !== username.toLowerCase()) core.setRule({ target, username });
+}
+/** Branch di laptop didahulukan; yang hanya ada di GitHub dipakai dari hasil fetch terakhir. */
+async function mergeRef(dir, name) {
+  name = await branchName(dir, name);
+  if (name === await currentBranch(dir)) throw new UserError('Pilih branch lain, bukan yang sedang dibuka.');
+  for (const ref of ['refs/heads/' + name, 'refs/remotes/origin/' + name]) if (await exists(dir, ref)) return ref;
+  throw new UserError('Branch tidak ditemukan.');
+}
+async function onlyHere(dir, name, alsoRemote) {
+  return +await must(dir, ['rev-list', '--count', 'refs/heads/' + name, '--not', '--exclude=' + name, '--branches', ...(alsoRemote ? ['--exclude=origin/' + name] : []), '--remotes']);
 }

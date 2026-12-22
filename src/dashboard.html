@@ -84,6 +84,7 @@ select { cursor: pointer; }
 .menu button { width: 100%; justify-content: flex-start; border: 0; background: none; padding: 0 9px; }
 
 #addMenu { position-area: bottom span-right; }
+#repoMenu, #addMenu { width: 240px; }
 
 /* repo */
 #stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -190,7 +191,17 @@ dialog p { overflow-wrap: anywhere; }
 .opt:has(:checked) { border-color: currentColor; }
 .opt input { grid-row: span 2; margin: 3px 0 0; }
 .opt small { font-weight: 400; }
-#gitOpts { display: grid; gap: 8px; }
+#gitOpts, #askOpts { display: grid; gap: 8px; }
+#branchDlg, #stashDlg { width: min(580px, calc(100vw - 32px)); }
+.list { max-height: min(400px, 50vh); overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin: 14px 0; }
+.list .row { padding-right: 8px; gap: 4px; }
+.list .row > div { flex: 1; min-width: 0; margin-right: 6px; }
+.list .row strong { display: flex; align-items: center; min-width: 0; font-weight: 600; }
+.list .pill { flex: none; font-weight: 400; }
+.list .row small { display: block; }
+.list .row button { flex: none; height: 30px; }
+.list > p { padding: 14px; }
+#branchFind { margin-top: 14px; }
 #gitWarn { display: flex; gap: 8px; margin: 10px 0 0; }
 #gitWarn .i { flex: none; margin-top: 2px; }
 dialog label:not(.check, .opt) { display: grid; gap: 5px; font-weight: 600; }
@@ -239,6 +250,8 @@ dialog label:not(.opt) input, dialog label select { font-weight: 400; }
   <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2 14.500 13.500h-13zM8 6.500v3M8 11.500h.01"/></symbol>
   <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 1.700 2.700 3.700 2.700 6S10 12.300 8 14c-2-1.700-2.700-3.700-2.700-6S6 3.700 8 2z"/></symbol>
   <symbol id="i-play" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m6.700 5.700 3.600 2.300-3.600 2.300z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 16 16"><path d="M2 3h12v3H2zM3 6v7h10V6M6.500 9h3"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m3 13 .7-3L10.500 3.200l2.300 2.300L6 12.300z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 16 16"><path d="M3 6.500h6.500a3.500 3.500 0 0 1 0 7H6M6 3.500l-3 3 3 3"/></symbol>
   <symbol id="i-users" viewBox="0 0 16 16"><circle cx="6" cy="5" r="2.500"/><path d="M1.500 13.500c0-2.500 2-4 4.500-4s4.500 1.500 4.500 4M10.500 2.700a2.500 2.500 0 0 1 0 4.600M12 9.900c1.500.5 2.500 1.800 2.500 3.600"/></symbol>
 </svg>
@@ -271,6 +284,9 @@ dialog label:not(.opt) input, dialog label select { font-weight: 400; }
     <span class="grow"></span>
     <button class="flat icon" popovertarget="repoMenu" aria-label="Menu repo" title="Menu repo"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="repoMenu" class="menu" popover>
+      <button id="stash"><svg class="i"><use href="#i-box"/></svg>Simpan perubahan dulu</button>
+      <button id="stashOpen"><svg class="i"><use href="#i-box"/></svg><span id="stashCount"></span></button>
+      <button id="branchOpen"><svg class="i"><use href="#i-branch"/></svg>Kelola branch</button>
       <button id="reveal"><svg class="i"><use href="#i-folder"/></svg>Buka folder</button>
       <button id="web"><svg class="i"><use href="#i-link"/></svg>Lihat di GitHub</button>
       <button id="forget"><svg class="i"><use href="#i-x"/></svg>Lepas dari daftar</button>
@@ -279,6 +295,7 @@ dialog label:not(.opt) input, dialog label select { font-weight: 400; }
   </div>
   <div id="sshNote" class="note"><svg class="i"><use href="#i-alert"/></svg><span class="grow">Repo ini memakai SSH, jadi akunnya belum bisa dipilih.</span><button id="toHttps">Ubah ke HTTPS</button></div>
   <div id="mergeNote" class="note"><svg class="i"><use href="#i-alert"/></svg><span class="grow">Merge belum selesai. Perbaiki file yang konflik, lalu commit semuanya.</span><button id="abort">Batalkan merge</button></div>
+  <div id="stashNote" class="note"><svg class="i"><use href="#i-box"/></svg><span class="grow">Ada perubahan yang Anda simpan dari branch ini.</span><button id="stashSee">Lihat</button><button id="stashBack">Kembalikan</button></div>
   <div id="work">
     <div id="left">
       <div class="tabs" role="tablist"><button id="tabChanges" role="tab">Perubahan <span class="count" id="nChanges"></span></button><button id="tabLog" role="tab">Riwayat</button></div>
@@ -326,7 +343,7 @@ dialog label:not(.opt) input, dialog label select { font-weight: 400; }
 
 <dialog id="askDlg" aria-labelledby="askTitle">
   <h2 id="askTitle"></h2>
-  <form id="askForm"><p id="askText" class="dim"></p><input id="askInput" autocomplete="off" spellcheck="false" aria-labelledby="askTitle">
+  <form id="askForm"><p id="askText" class="dim"></p><div id="askOpts" role="radiogroup" aria-labelledby="askTitle"></div><input id="askInput" autocomplete="off" spellcheck="false" aria-labelledby="askTitle">
     <div class="acts"><button type="button" id="askNo">Batal</button><button id="askYes"></button></div></form>
 </dialog>
 
@@ -367,6 +384,21 @@ dialog label:not(.opt) input, dialog label select { font-weight: 400; }
     <p id="pubErr" class="bad" role="alert" hidden></p>
     <div class="acts"><button type="button" id="pubCancel">Batal</button><button class="main" id="pubGo">Buat repo dan push</button></div>
   </form>
+</dialog>
+
+<dialog id="branchDlg" aria-labelledby="branchT">
+  <h2 id="branchT">Branch</h2>
+  <p class="dim" id="branchText"></p>
+  <input id="branchFind" type="search" placeholder="Cari branch" aria-label="Cari branch">
+  <div id="branchList" class="list"></div>
+  <div class="acts"><button id="branchNew">Branch baru</button><button id="branchClose" class="main">Tutup</button></div>
+</dialog>
+
+<dialog id="stashDlg" aria-labelledby="stashT">
+  <h2 id="stashT">Perubahan tersimpan</h2>
+  <p class="dim">Perubahan yang Anda simpan dulu tanpa commit. Hanya ada di laptop ini.</p>
+  <div id="stashList" class="list"></div>
+  <div class="acts"><button id="stashClose" class="main">Tutup</button></div>
 </dialog>
 
 <dialog id="gitDlg" aria-labelledby="gitT">
@@ -440,14 +472,16 @@ $('toastX').onclick = () => say('');
 const oops = (e) => say(e.message, true);
 const fail = (id, e) => { $(id).textContent = e.message; $(id).hidden = false; };
 
-/** Pengganti confirm/prompt. Hasil: true atau teks bila disetujui, null bila batal. */
-function ask({ title, text = '', yes, danger, input }) {
+/** Pengganti confirm/prompt. Hasil: true, teks, atau pilihan bila disetujui; null bila batal. */
+function ask({ title, text = '', yes, danger, input, value = '', options }) {
+  $('askOpts').hidden = !options;
+  $('askOpts').replaceChildren(...(options || []).map(([v, name, note], i) => el('label', { className: 'opt' }, el('input', { type: 'radio', name: 'choice', value: v, checked: !i }), el('span', { textContent: name }), el('small', { className: 'dim', textContent: note }))));
   $('askTitle').textContent = title; $('askText').textContent = text; $('askText').hidden = !text;
   $('askYes').textContent = yes; $('askYes').className = danger ? 'danger' : 'main';
-  $('askInput').hidden = !input; $('askInput').required = !!input; $('askInput').value = ''; $('askInput').placeholder = input || '';
+  $('askInput').hidden = !input; $('askInput').required = !!input; $('askInput').value = value; $('askInput').placeholder = input || '';
   return new Promise((done) => {
     let result = null;
-    $('askForm').onsubmit = (e) => { e.preventDefault(); result = input ? $('askInput').value.trim() : true; $('askDlg').close(); };
+    $('askForm').onsubmit = (e) => { e.preventDefault(); result = options ? $('askOpts').querySelector(':checked').value : input ? $('askInput').value.trim() : true; $('askDlg').close(); };
     $('askNo').onclick = () => $('askDlg').close();
     $('askDlg').onclose = () => done(result);
     $('askDlg').showModal();
@@ -763,7 +797,7 @@ async function loadStatus() {
   else if (changed) await loadLog();
 }
 function drawRepo() {
-  $('branch').replaceChildren(...st.branches.map((b) => el('option', { textContent: b, value: b })), el('option', { value: '', textContent: 'Branch baru…' }));
+  $('branch').replaceChildren(...st.branches.map((b) => el('option', { textContent: b, value: b })), el('option', { value: '', textContent: 'Branch baru…' }), el('option', { value: '*', textContent: 'Kelola branch…' }));
   $('branch').value = st.branch;
   const mine = S.accounts.some((a) => a.username === st.account);
   if (!D[cur] || Date.now() - D[cur].time > 60_000 || (D[cur].current && !st.branch.startsWith('(') && D[cur].current !== st.branch)) loadDeploy(cur);
@@ -773,6 +807,10 @@ function drawRepo() {
   $('account').value = mine ? st.account : '';
   $('web').hidden = !st.target;
   $('sshNote').hidden = !st.ssh; $('mergeNote').hidden = !st.merging;
+  $('stashNote').hidden = st.merging || !st.stashes.some((s) => s.branch === st.branch);
+  $('stash').hidden = !st.files.length || st.unborn || st.merging;
+  $('stashOpen').hidden = !st.stashes.length; $('stashCount').textContent = 'Perubahan tersimpan (' + st.stashes.length + ')';
+  $('branchOpen').hidden = st.unborn;
   drawSync(); drawDeploy();
   $('undoRow').hidden = tab !== 'changes' || !st.undo;
   if (st.undo) { $('undoText').textContent = 'Commit terakhir: ' + st.undo.title; $('undoText').title = st.undo.title; }
@@ -891,7 +929,7 @@ async function loadCommit(c) {
   shown = null; pane(false); drawDiff(d, c.subject, true); $('diff').scrollTo(0, 0);
 }
 function lock() {
-  for (const id of ['branch', 'account', 'forget', 'toHttps', 'abort', 'openLocal', 'undo']) $(id).disabled = working;
+  for (const id of ['branch', 'account', 'forget', 'toHttps', 'abort', 'openLocal', 'undo', 'stash', 'stashOpen', 'stashBack', 'stashSee', 'branchOpen']) $(id).disabled = working;
   $('sync').disabled = working || !!st && (st.ssh || (st.merging && st.remote));
   counts();
 }
@@ -934,11 +972,97 @@ $('commitForm').onsubmit = (e) => {
   const path = cur, files = chosen(), message = $('message').value;
   job(async () => { await call('repoCommit', { path, files, message }); $('message').value = ''; drafts[path] = ''; }, 'Commit tersimpan di laptop. Klik Push untuk mengirimnya.');
 };
-$('branch').onchange = async () => {
-  const path = cur, create = !$('branch').value, name = $('branch').value || await ask({ title: 'Branch baru', yes: 'Buat branch', input: 'misalnya perbaikan-login' });
-  if (!name) { $('branch').value = st.branch; return; }
-  job(() => call('repoBranch', { path, name, create }), 'Sekarang di branch ' + name + '.');
+$('branch').onchange = () => {
+  const name = $('branch').value;
+  $('branch').value = st.branch;
+  name === '*' ? openBranches() : name ? goBranch(name) : newBranch();
 };
+async function newBranch() {
+  const path = cur, name = await ask({ title: 'Branch baru', text: 'Dibuat dari ' + st.branch + '. Perubahan yang belum di-commit ikut terbawa.', yes: 'Buat branch', input: 'misalnya perbaikan-login' });
+  if (name) job(() => call('repoBranch', { path, name, create: true }), 'Sekarang di branch ' + name + '.');
+}
+async function goBranch(name) {
+  const path = cur, from = st.branch;
+  let how = 'bawa';
+  if (st.files.length && !st.unborn && !st.merging) {
+    how = await ask({ title: 'Pindah ke ' + name, text: 'Ada ' + st.files.length + ' perubahan yang belum di-commit.', yes: 'Pindah', options: [
+      ['simpan', 'Simpan di ' + from, 'Bisa dikembalikan saat Anda balik ke branch itu.'],
+      ['bawa', 'Bawa ke ' + name, 'Perubahannya ikut pindah.']] });
+    if (!how) return;
+  }
+  job(() => call('repoBranch', { path, name, stash: how === 'simpan' }), 'Sekarang di branch ' + name + '.' + (how === 'simpan' ? ' Perubahan Anda tersimpan di ' + from + '.' : ''));
+}
+
+// ---------- kelola branch ----------
+let branches = [];
+const iconBtn = (name, label, onclick) => { const b = el('button', { type: 'button', className: 'flat icon', title: label, ariaLabel: label, onclick }, icon(name)); return b; };
+async function openBranches() {
+  try { branches = (await call('repoBranches', { path: cur })).branches; } catch (e) { return oops(e); }
+  $('branchText').textContent = 'Sekarang di ' + st.branch + '. Gabungkan memasukkan isi branch lain ke sini.';
+  $('branchFind').value = ''; $('branchFind').hidden = branches.length < 8;
+  drawBranches(); $('branchDlg').showModal();
+}
+function drawBranches() {
+  const q = $('branchFind').value.trim().toLowerCase(), then = (fn) => () => { $('branchDlg').close(); fn(); };
+  const rows = branches.filter((b) => b.name.toLowerCase().includes(q)).map((b) => {
+    const tags = [b.current && 'dibuka', b.main && 'utama', !b.local && 'hanya di GitHub'].filter(Boolean);
+    const note = [b.ahead && b.ahead + ' belum di-push', b.behind && b.behind + ' belum di-pull', b.gone && 'sudah dihapus di GitHub', b.local && !b.upstream && !b.gone && 'belum di GitHub', ago(b.at)].filter(Boolean).join(' · ');
+    return el('div', { className: 'row' }, el('div', {}, el('strong', {}, el('span', { className: 'cut', textContent: b.name, title: b.name }), ...tags.map((t) => el('span', { className: 'pill', textContent: t }))), el('small', { className: 'dim cut', textContent: note })),
+      ...(b.current ? [] : [btn('Pindah', then(() => goBranch(b.name))), btn('Gabungkan', then(() => mergeBranch(b.name)))]),
+      ...(b.local && !(b.main && st.remote) ? [iconBtn('pen', 'Ganti nama ' + b.name, then(() => renameBranch(b)))] : []),
+      ...(b.local && !b.current && !b.main ? [iconBtn('x', 'Hapus ' + b.name, then(() => deleteBranch(b.name)))] : []));
+  });
+  $('branchList').replaceChildren(...(rows.length ? rows : [el('p', { className: 'dim', textContent: 'Tidak ada yang cocok.' })]));
+}
+async function mergeBranch(name) {
+  const path = cur, into = st.branch;
+  let info;
+  try { info = await call('repoMergeInfo', { path, name }); } catch (e) { return oops(e); }
+  if (!info.count) return say('Semua isi ' + name + ' sudah ada di ' + into + '.');
+  const bad = info.conflicts, text = info.count + ' commit akan masuk ke ' + into + '.' + (bad.length ? ' Ada konflik di ' + bad.slice(0, 3).join(', ') + (bad.length > 3 ? ' dan ' + (bad.length - 3) + ' file lain' : '') + ', yang perlu Anda perbaiki sebelum selesai.' : ' Tidak ada konflik.');
+  if (await ask({ title: 'Gabungkan ' + name + '?', text, yes: 'Gabungkan' })) job(() => call('repoMerge', { path, name, into }), name + ' sudah digabung ke ' + into + '.' + (st.remote ? ' Klik Push untuk mengirimnya.' : ''));
+}
+async function renameBranch(b) {
+  const path = cur, to = await ask({ title: 'Ganti nama ' + b.name, text: b.upstream ? 'Nama di GitHub tidak ikut berubah. Push berikutnya membuat branch baru di sana.' : '', yes: 'Ganti nama', input: 'nama baru', value: b.name });
+  if (to && to !== b.name) job(() => call('repoBranchRename', { path, name: b.name, to }), 'Nama branch sekarang ' + to + '.');
+}
+async function deleteBranch(name) {
+  const path = cur;
+  let info;
+  try { info = await call('repoBranchInfo', { path, name }); } catch (e) { return oops(e); }
+  const warn = (n) => n ? n + ' commit hanya ada di sini dan akan hilang.' : 'Semua commit-nya masih ada di tempat lain.';
+  const how = await ask({ title: 'Hapus ' + name + '?', text: info.remote ? '' : warn(info.lost), yes: 'Hapus branch', danger: true,
+    ...(info.remote && { options: [['laptop', 'Hanya di laptop', warn(info.lost)], ['semua', 'Di laptop dan GitHub', warn(info.lostAll)]] }) });
+  if (!how) return;
+  const remote = how === 'semua';
+  job(async () => {
+    const r = await call('repoBranchDelete', { path, name, remote, lost: remote ? info.lostAll : info.lost });
+    return 'Branch ' + name + ' dihapus. Commit terakhirnya ' + r.hash + '.';
+  });
+}
+$('branchFind').oninput = drawBranches;
+$('branchClose').onclick = () => $('branchDlg').close();
+$('branchNew').onclick = () => { $('branchDlg').close(); newBranch(); };
+$('branchOpen').onclick = () => { $('repoMenu').hidePopover(); openBranches(); };
+
+// ---------- perubahan tersimpan ----------
+const popStash = (hash, branch) => { const path = cur; job(() => call('repoStashPop', { path, hash, branch }), 'Perubahan dikembalikan' + (branch ? ' di branch ' + branch : '') + '.'); };
+async function openStashes() {
+  let list;
+  try { list = (await call('repoStashes', { path: cur })).stashes; } catch (e) { return oops(e); }
+  const path = cur, then = (fn) => () => { $('stashDlg').close(); fn(); };
+  $('stashList').replaceChildren(...list.map((s) => el('div', { className: 'row' },
+    el('div', { title: s.files.join('\n') }, el('strong', {}, el('span', { className: 'cut', textContent: s.files.slice(0, 2).join(', ') + (s.files.length > 2 ? ' +' + (s.files.length - 2) : '') })), el('small', { className: 'dim cut', textContent: ['Dari ' + (s.branch || 'tanpa branch'), ago(s.at)].filter(Boolean).join(' · ') })),
+    btn('Kembalikan', then(() => popStash(s.hash))),
+    iconBtn('branch', 'Buka di branch baru', then(async () => { const name = await ask({ title: 'Buka di branch baru', text: 'Dimulai dari commit saat perubahan ini disimpan, jadi tidak akan bentrok.', yes: 'Buat branch', input: 'nama branch' }); if (name) popStash(s.hash, name); })),
+    iconBtn('x', 'Hapus simpanan', then(async () => { if (await ask({ title: 'Hapus simpanan ini?', text: s.files.length + ' file yang disimpan akan hilang dan tidak bisa dikembalikan.', yes: 'Hapus', danger: true })) job(() => call('repoStashDrop', { path, hash: s.hash }), 'Simpanan dihapus.'); })))));
+  $('stashDlg').showModal();
+}
+$('stash').onclick = () => { $('repoMenu').hidePopover(); const path = cur; job(() => call('repoStash', { path }), 'Perubahan disimpan. Klik Kembalikan kalau sudah siap dilanjutkan.'); };
+$('stashOpen').onclick = () => { $('repoMenu').hidePopover(); openStashes(); };
+$('stashSee').onclick = openStashes;
+$('stashClose').onclick = () => $('stashDlg').close();
+$('stashBack').onclick = () => popStash(st.stashes.find((s) => s.branch === st.branch).hash);
 $('account').onchange = () => { const path = cur, username = $('account').value; if (username) job(() => call('repoAccount', { path, username }), 'Repo ini sekarang memakai ' + username + '.'); };
 $('toHttps').onclick = () => { const path = cur; job(() => call('repoHttps', { path }), 'Repo sekarang memakai HTTPS.'); };
 $('abort').onclick = async () => { const path = cur; if (await ask({ title: 'Batalkan merge?', text: 'Perbaikan konflik yang belum di-commit akan hilang.', yes: 'Batalkan merge', danger: true })) job(() => call('repoAbortMerge', { path }), 'Merge dibatalkan.'); };
@@ -1042,7 +1166,7 @@ setInterval(poll, 4000);
 setInterval(() => { if (!document.hidden) loadBadges(); }, 30_000);
 addEventListener('focus', () => { poll(); loadBadges(); });
 new EventSource('/alive');
-const VERSION = 8;
+const VERSION = 9;
 fetch('/ping').then((r) => r.json()).then(({ version }) => {
   if (version === VERSION) return refresh();
   $('side').hidden = true; document.body.style.gridTemplateColumns = '1fr';
