@@ -41,6 +41,8 @@ Tanda di daftar repo: titik kuning berarti ada perubahan belum di-commit, panah 
 
 **Kelola branch:** pilihan terakhir di menu **Branch**. Di sana Anda bisa menggabungkan, mengganti nama, dan menghapus branch. Sebelum menggabungkan, 9git memberi tahu kalau akan ada konflik. Sebelum menghapus, 9git memberi tahu kalau ada commit yang akan hilang.
 
+**Pull request:** ada di tab **Pull request**, memakai akun repo itu. Di sana Anda bisa melihat isi dan hasil pemeriksaannya, membuat yang baru (branch otomatis di-push), menggabungkan, dan mencobanya dulu di laptop. Untuk fork, pull request dikirim ke repo asalnya. Pull request dari luar repo dibuka di branch `pr-<nomor>`, yang tidak bisa di-push. Komentar, review, dan menutup pull request dilakukan di GitHub.
+
 **Deploy:** menu **Deploy** menunjukkan repo ini di-deploy di mana (Vercel, Netlify, Cloudflare, GitHub Pages, Render, dan lainnya), statusnya, dan link situsnya. Datanya dari laporan layanan itu ke GitHub untuk branch utama. Workflow GitHub Actions yang namanya mengandung deploy, hosting, atau publish juga dihitung. Kalau tidak terdeteksi, isi alamat situsnya di menu yang sama.
 
 **Actions:** kalau repo memakai GitHub Actions, menu **Actions** menampilkan hasil terbaru tiap workflow di branch yang sedang dibuka, termasuk job dan langkah yang gagal. Tanda silang merah di daftar repo berarti ada yang gagal.
@@ -63,8 +65,8 @@ Aturan ada di `~/.9git`. Opsi terminal dan VS Code hanya menambah satu baris `in
 ## Batasan
 
 - Hanya `github.com` lewat HTTPS. Remote SSH bisa diubah dengan satu klik.
-- Belum ada: pull request, revert, dan commit sebagian baris.
-- Daftar clone menampilkan 100 repo terbaru per akun; sisanya bisa lewat URL.
+- Belum ada: revert dan commit sebagian baris.
+- Daftar clone menampilkan 100 repo terbaru per akun; sisanya bisa lewat URL. Daftar pull request juga dibatasi 100.
 - Publikasikan membuat repo di akun pribadi, belum di organisasi.
 
 Perintah terminal: `9git help`. Uji: `npm test`.

@@ -166,6 +166,20 @@ button.seg small { font-weight: 400; }
 #undoRow { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 14px; border-top: 1px solid var(--line); flex: none; }
 #undoRow button { height: 28px; padding: 0 10px; }
 
+/* pull request */
+.tabs button { padding: 0 6px; flex: 1 1 auto; }
+#prRow { display: flex; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; }
+#prRow button { flex: 1; }
+#files > p { padding: 14px; }
+.commit .pill { margin: 0 0 0 5px; }
+#prHead { padding: 14px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; flex: none; max-height: 55%; overflow: auto; }
+#prHead h2 { font-size: 16px; overflow-wrap: anywhere; }
+#prHead .acts { justify-content: flex-start; margin-top: 4px; }
+#prHead .state { display: flex; align-items: center; gap: 8px; }
+#prBody { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 130px; overflow: auto; }
+#prDlg { width: min(560px, calc(100vw - 32px)); }
+#prDlg textarea { font-weight: 400; }
+
 /* pengaturan */
 #settings { overflow: auto; flex: 1; }
 #settings > div { max-width: 740px; margin: 0 auto; padding: 32px 28px 64px; display: grid; gap: 32px; }
@@ -222,7 +236,7 @@ dialog label:not(.opt) input, dialog label select { font-weight: 400; }
 @keyframes spin { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media (max-width: 900px) {
-  body { grid-template-columns: 190px minmax(0, 1fr); } #work { grid-template-columns: 240px minmax(0, 1fr); }
+  body { grid-template-columns: 190px minmax(0, 1fr); } #work { grid-template-columns: 240px minmax(0, 1fr); } .tabs button { font-size: 12px; padding: 0 3px; gap: 4px; }
   .seg { width: 160px; padding-left: 10px; gap: 7px; } #deploy > svg, #actions > svg { display: none; } #actions { width: 100px; } #sync { min-width: 0; padding: 0 12px; } .l { grid-template-columns: 0 40px 20px 1fr; } .l i:first-child { visibility: hidden; padding: 0; overflow: hidden; }
 }
 @media (max-width: 660px) {
@@ -237,6 +251,7 @@ dialog label:not(.opt) input, dialog label select { font-weight: 400; }
 <body>
 <svg hidden>
   <symbol id="i-branch" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.75"/><circle cx="4.5" cy="12.5" r="1.75"/><circle cx="11.5" cy="5.5" r="1.75"/><path d="M4.5 5.25v5.5M11.5 7.25c0 2.5-4 1.5-6.4 3.6"/></symbol>
+  <symbol id="i-pr" viewBox="0 0 16 16"><circle cx="4" cy="3.500" r="1.750"/><circle cx="4" cy="12.500" r="1.750"/><circle cx="12" cy="12.500" r="1.750"/><path d="M4 5.250v5.500M12 10.750V6c0-1-.7-1.750-1.750-1.750H8M9.750 2.250 7.750 4.250l2 2"/></symbol>
   <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
   <symbol id="i-down" viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4"/></symbol>
   <symbol id="i-sync-i" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 0 1-9.9 3.3M2.500 8a5.500 5.500 0 0 1 9.900-3.300M12.600 2v2.900H9.700M3.400 14v-2.900h2.900"/></symbol>
@@ -298,7 +313,8 @@ dialog label:not(.opt) input, dialog label select { font-weight: 400; }
   <div id="stashNote" class="note"><svg class="i"><use href="#i-box"/></svg><span class="grow">Ada perubahan yang Anda simpan dari branch ini.</span><button id="stashSee">Lihat</button><button id="stashBack">Kembalikan</button></div>
   <div id="work">
     <div id="left">
-      <div class="tabs" role="tablist"><button id="tabChanges" role="tab">Perubahan <span class="count" id="nChanges"></span></button><button id="tabLog" role="tab">Riwayat</button></div>
+      <div class="tabs" role="tablist"><button id="tabChanges" role="tab">Perubahan <span class="count" id="nChanges"></span></button><button id="tabLog" role="tab">Riwayat</button><button id="tabPr" role="tab">Pull request <span class="count" id="nPr" hidden></span></button></div>
+      <div id="prRow"><button id="prNew"><svg class="i"><use href="#i-pr"/></svg>Buat pull request</button></div>
       <label id="allRow"><input type="checkbox" id="all"><span id="allText" class="grow"></span><button type="button" class="flat icon" id="dropAll" aria-label="Buang perubahan file yang dipilih" title="Buang perubahan file yang dipilih"><svg class="i"><use href="#i-undo"/></svg></button></label>
       <div id="fileMenu" class="menu" popover><button id="dropOne"><svg class="i"><use href="#i-undo"/></svg>Buang perubahan</button></div>
       <div id="files"></div>
@@ -309,7 +325,7 @@ dialog label:not(.opt) input, dialog label select { font-weight: 400; }
         <button id="commit" class="main"></button>
       </form>
     </div>
-    <div id="right"><div id="path" class="cut"></div><div id="diff" tabindex="0" aria-label="Isi perubahan"></div><div id="clean" class="empty" hidden></div></div>
+    <div id="right"><div id="prHead" hidden></div><div id="path" class="cut"></div><div id="diff" tabindex="0" aria-label="Isi perubahan"></div><div id="clean" class="empty" hidden></div></div>
   </div>
 </section>
 
@@ -383,6 +399,19 @@ dialog label:not(.opt) input, dialog label select { font-weight: 400; }
     <label class="check"><input type="checkbox" name="priv" checked>Private, hanya bisa dilihat yang diberi akses</label>
     <p id="pubErr" class="bad" role="alert" hidden></p>
     <div class="acts"><button type="button" id="pubCancel">Batal</button><button class="main" id="pubGo">Buat repo dan push</button></div>
+  </form>
+</dialog>
+
+<dialog id="prDlg" aria-labelledby="prT">
+  <h2 id="prT">Buat pull request</h2>
+  <p class="dim" id="prText"></p>
+  <form id="prForm">
+    <label>Judul<input name="title" required maxlength="250" autocomplete="off"></label>
+    <label>Gabungkan ke<select name="base"></select></label>
+    <label>Penjelasan<textarea name="body" rows="7" placeholder="Apa yang berubah, dan kenapa?"></textarea></label>
+    <label class="check"><input type="checkbox" name="draft">Draft, belum siap digabung</label>
+    <p id="prErr" class="bad" role="alert" hidden></p>
+    <div class="acts"><button type="button" id="prCancel">Batal</button><button class="main" id="prGo">Buat pull request</button></div>
   </form>
 </dialog>
 
@@ -710,7 +739,7 @@ function show(view = cur ? 'repo' : 'welcome') {
 }
 function reset(path) {
   if (cur) drafts[cur] = $('message').value;
-  cur = path; st = null; openFile = openHash = shown = null; off.clear(); tab = 'changes';
+  cur = path; st = null; openFile = openHash = shown = null; off.clear(); tab = 'changes'; openPr = prInfo = null;
   $('message').value = drafts[path] || '';
 }
 async function pick(path) {
@@ -794,6 +823,7 @@ async function loadStatus() {
   if (tab === 'changes' && !st.files.some((f) => f.path === openFile)) openFile = st.files[0]?.path ?? null;
   if (changed) drawRepo();
   if (tab === 'changes') await loadDiff();
+  else if (tab === 'pr') { if (changed) await loadPulls(); }
   else if (changed) await loadLog();
 }
 function drawRepo() {
@@ -815,7 +845,7 @@ function drawRepo() {
   $('undoRow').hidden = tab !== 'changes' || !st.undo;
   if (st.undo) { $('undoText').textContent = 'Commit terakhir: ' + st.undo.title; $('undoText').title = st.undo.title; }
   $('nChanges').textContent = st.files.length; $('nChanges').hidden = !st.files.length;
-  $('tabChanges').setAttribute('aria-selected', tab === 'changes'); $('tabLog').setAttribute('aria-selected', tab === 'log');
+  $('tabChanges').setAttribute('aria-selected', tab === 'changes'); $('tabLog').setAttribute('aria-selected', tab === 'log'); drawPrTab();
   $('commitForm').hidden = tab !== 'changes' || (!st.files.length && !st.merging); $('allRow').hidden = tab !== 'changes' || !st.files.length;
   const by = st.account || S.default;
   $('who').hidden = !by;
@@ -824,12 +854,12 @@ function drawRepo() {
   lock();
 }
 function drawSync() {
-  const [label, ic, name] = !st.remote ? ['Publikasikan', 'cloud', null] : st.behind ? ['Pull ' + st.behind + ' commit', 'down', 'repoPull']
+  const [label, ic, name] = st.pr ? ['Perbarui PR #' + st.pr, 'sync-i', 'pullCheckout'] : !st.remote ? ['Publikasikan', 'cloud', null] : st.behind ? ['Pull ' + st.behind + ' commit', 'down', 'repoPull']
     : st.ahead || !st.upstream ? [st.ahead ? 'Push ' + st.ahead + ' commit' : 'Push', 'up', 'repoPush'] : ['Cek pembaruan', 'sync-i', 'repoFetch'];
   syncAct = name;
-  $('sync').className = name === 'repoFetch' ? '' : 'go';
+  $('sync').className = name === 'repoFetch' || st.pr ? '' : 'go';
   $('sync').removeAttribute('style');
-  if (name !== 'repoFetch' && color(st.account)) $('sync').style.setProperty('--c', color(st.account));
+  if (name !== 'repoFetch' && !st.pr && color(st.account)) $('sync').style.setProperty('--c', color(st.account));
   $('sync').replaceChildren(icon(ic), label);
 }
 const MARK = { ubah: '~', baru: '+', hapus: '−', konflik: '!' }, NAME = { ubah: 'Diubah', baru: 'Baru', hapus: 'Dihapus', konflik: 'Konflik' };
@@ -872,12 +902,12 @@ function counts() {
   $('commit').disabled = working || (!n && !st.merging) || !$('message').value.trim();
 }
 function clean() {
-  const go = st.ahead || (st.remote && !st.upstream);
+  const go = !st.pr && (st.ahead || (st.remote && !st.upstream)), offer = canPr() && !st.unborn && st.branch !== st.main && !st.pr && P[cur]?.list && !myPr();
   $('clean').replaceChildren(icon('check'), el('h2', { textContent: 'Tidak ada perubahan' }),
-    el('p', { className: 'dim', textContent: st.unborn ? 'Folder ini masih kosong. Tambahkan file, lalu commit.' : !st.remote ? 'Repo ini baru ada di laptop. Publikasikan supaya tersimpan di GitHub.' : go ? 'Commit Anda belum terkirim. Klik Push di kanan atas.' : 'Semua sudah tersimpan. Ubah file di editor, nanti muncul di sini.' }),
-    el('div', { className: 'acts' }, el('button', { textContent: 'Buka folder', onclick: () => $('reveal').click() })));
+    el('p', { className: 'dim', textContent: st.unborn ? 'Folder ini masih kosong. Tambahkan file, lalu commit.' : !st.remote ? 'Repo ini baru ada di laptop. Publikasikan supaya tersimpan di GitHub.' : st.pr ? 'Ini salinan pull request #' + st.pr + ' untuk dicoba. Pindah branch kalau sudah selesai.' : go ? 'Commit Anda belum terkirim. Klik Push di kanan atas.' : 'Semua sudah tersimpan. Ubah file di editor, nanti muncul di sini.' }),
+    el('div', { className: 'acts' }, ...(offer ? [el('button', { className: 'main', textContent: 'Buat pull request', onclick: openPrForm })] : []), el('button', { textContent: 'Buka folder', onclick: () => $('reveal').click() })));
 }
-function pane(empty) { $('clean').hidden = !empty; $('diff').hidden = $('path').hidden = empty; }
+function pane(empty) { $('clean').hidden = !empty; $('diff').hidden = $('path').hidden = empty; $('prHead').hidden = true; }
 function drawDiff(d, title, many) {
   $('path').textContent = title;
   const out = d.note ? [el('div', { className: 'hunk', textContent: d.note })] : [];
@@ -929,7 +959,7 @@ async function loadCommit(c) {
   shown = null; pane(false); drawDiff(d, c.subject, true); $('diff').scrollTo(0, 0);
 }
 function lock() {
-  for (const id of ['branch', 'account', 'forget', 'toHttps', 'abort', 'openLocal', 'undo', 'stash', 'stashOpen', 'stashBack', 'stashSee', 'branchOpen']) $(id).disabled = working;
+  for (const id of ['branch', 'account', 'forget', 'toHttps', 'abort', 'openLocal', 'undo', 'stash', 'stashOpen', 'stashBack', 'stashSee', 'branchOpen', 'prNew', 'prTry', 'prMerge']) if ($(id)) $(id).disabled = working;
   $('sync').disabled = working || !!st && (st.ssh || (st.merging && st.remote));
   counts();
 }
@@ -945,6 +975,7 @@ async function job(fn, ok = '') {
 }
 $('sync').onclick = () => {
   if (!st.remote) return openPub();
+  if (st.pr) return tryPr(st.pr);
   const name = syncAct, path = cur, who = st.account, head = st.head, branch = st.branch;
   $('sync').replaceChildren(icon('sync-i', 'spin'), { repoPush: 'Mengirim…', repoPull: 'Mengambil…', repoFetch: 'Mengecek…' }[name]);
   job(async () => {
@@ -952,7 +983,7 @@ $('sync').onclick = () => {
     if (name === 'repoPush') {
       if (D[path] && runsOf(path).length) D[path].watch = Date.now() + 60_000; // workflow baru muncul beberapa detik setelah push
       if (D[path]?.branch === branch) { D[path].until = Date.now() + 180_000; D[path].expect = head; }
-      loadDeploy(path, true);
+      loadDeploy(path, true); delete P[path];
     }
     if (name === 'repoFetch') { const n = (await call('repoStatus', { path })).behind; return n ? n + ' commit baru di GitHub. Klik Pull untuk mengambilnya.' : 'Sudah versi terbaru.'; }
   }, { repoPush: 'Push berhasil' + (who ? ' sebagai ' + who : '') + '.', repoPull: 'Pull selesai.' }[name]);
@@ -981,7 +1012,9 @@ async function newBranch() {
   const path = cur, name = await ask({ title: 'Branch baru', text: 'Dibuat dari ' + st.branch + '. Perubahan yang belum di-commit ikut terbawa.', yes: 'Buat branch', input: 'misalnya perbaikan-login' });
   if (name) job(() => call('repoBranch', { path, name, create: true }), 'Sekarang di branch ' + name + '.');
 }
-async function goBranch(name) {
+const goBranch = (name) => moveTo(name, (path, stash) => call('repoBranch', { path, name, stash }));
+/** Pindah branch dengan cara apa pun, setelah menanyakan nasib perubahan yang belum di-commit. */
+async function moveTo(name, go) {
   const path = cur, from = st.branch;
   let how = 'bawa';
   if (st.files.length && !st.unborn && !st.merging) {
@@ -990,7 +1023,7 @@ async function goBranch(name) {
       ['bawa', 'Bawa ke ' + name, 'Perubahannya ikut pindah.']] });
     if (!how) return;
   }
-  job(() => call('repoBranch', { path, name, stash: how === 'simpan' }), 'Sekarang di branch ' + name + '.' + (how === 'simpan' ? ' Perubahan Anda tersimpan di ' + from + '.' : ''));
+  job(() => go(path, how === 'simpan'), 'Sekarang di branch ' + name + '.' + (how === 'simpan' ? ' Perubahan Anda tersimpan di ' + from + '.' : ''));
 }
 
 // ---------- kelola branch ----------
@@ -1069,8 +1102,139 @@ $('abort').onclick = async () => { const path = cur; if (await ask({ title: 'Bat
 $('reveal').onclick = () => { $('repoMenu').hidePopover(); call('repoReveal', { path: cur }).catch(oops); };
 $('web').onclick = () => { $('repoMenu').hidePopover(); call('repoWeb', { path: cur }).catch(oops); };
 $('forget').onclick = async () => { $('repoMenu').hidePopover(); const path = cur; if (await ask({ title: 'Lepas repo ini?', text: 'Hanya hilang dari daftar 9git. Folder dan isinya tidak dihapus.', yes: 'Lepas' })) job(() => call('repoForget', { path }), 'Repo dilepas dari daftar.'); };
-function setTab(t) { if (!st) return; tab = t; shown = null; $('files').replaceChildren(); if (t === 'changes') openFile ??= st.files[0]?.path ?? null; drawRepo(); (t === 'log' ? loadLog() : loadDiff()).catch(oops); }
-$('tabChanges').onclick = () => setTab('changes'); $('tabLog').onclick = () => setTab('log');
+function setTab(t) { if (!st) return; tab = t; shown = null; $('files').replaceChildren(); if (t === 'changes') openFile ??= st.files[0]?.path ?? null; drawRepo(); (t === 'log' ? loadLog() : t === 'pr' ? openPulls() : loadDiff()).catch(oops); }
+$('tabChanges').onclick = () => setTab('changes'); $('tabLog').onclick = () => setTab('log'); $('tabPr').onclick = () => setTab('pr');
+function openPulls() { if (!P[cur]?.list) { $('files').replaceChildren(el('p', { className: 'dim', textContent: 'Memuat…' })); P[cur] ??= { time: 0 }; } return loadPulls(); }
+
+// ---------- pull request ----------
+let P = {}, openPr = null, prInfo = null, prDiff = {}, prSeq = 0;
+const canPr = () => !!st && !!st.target && !!st.account && !st.ssh;
+const myPr = () => P[cur]?.list?.find((p) => p.own && p.head === st.branch);
+function drawPrTab() {
+  const n = P[cur]?.list?.length;
+  $('tabPr').setAttribute('aria-selected', tab === 'pr'); $('tabPr').hidden = !canPr(); $('nPr').textContent = n; $('nPr').hidden = !n;
+  $('prRow').hidden = tab !== 'pr' || !!myPr() || !!st.pr || st.unborn;
+  if (canPr() && tab !== 'pr' && !(Date.now() - P[cur]?.time < 120_000)) loadPulls();
+}
+async function loadPulls(fresh) {
+  const path = cur;
+  if (!canPr()) { if (tab === 'pr') setTab('changes'); return; }
+  if (fresh || !(Date.now() - P[path]?.time < 20_000)) {
+    P[path] = { ...P[path], time: Date.now() };
+    try { const r = await call('pullList', { path }); P[path] = { list: r.pulls, base: r.base, fork: r.fork, time: Date.now() }; }
+    catch (e) { P[path] = { ...P[path], error: e.message, time: Date.now() }; }
+    if (path !== cur || !st) return;
+    drawPrTab();
+    if (tab === 'changes' && !openFile && !st.files.length) clean();
+  }
+  if (tab === 'pr') { drawPulls(); await loadPr(); }
+}
+function drawPulls() {
+  const { list, error, base, fork } = P[cur];
+  if (list && !list.some((p) => p.number === openPr)) openPr = (myPr() || list?.[0])?.number ?? null;
+  $('files').replaceChildren(...(error ? [el('p', { className: 'bad', textContent: error })] : []), ...(fork ? [el('p', { className: 'dim', textContent: 'Di repo asal, ' + base })] : []), ...(list || []).map((p) => {
+    const b = el('button', { className: 'commit', onclick: () => { openPr = p.number; for (const x of $('files').querySelectorAll('.commit')) x.setAttribute('aria-current', x === b); loadPr().catch(oops); } },
+      el('span', { className: 'cut', textContent: p.title, title: p.title }), el('small', { className: 'cut' }, '#' + p.number + ' oleh ' + p.by + ', ' + ago(p.at), ...(p.draft ? [el('span', { className: 'pill', textContent: 'Draft' })] : [])));
+    b.setAttribute('aria-current', p.number === openPr);
+    return b;
+  }));
+}
+async function loadPr() {
+  const path = cur, number = P[cur].list ? openPr : null, n = ++prSeq, stale = () => n !== prSeq || path !== cur || tab !== 'pr' || number !== openPr;
+  if (!number) {
+    prInfo = null; shown = null; pane(true);
+    const { list, error } = P[cur];
+    return $('clean').replaceChildren(icon('pr'), el('h2', { textContent: list ? 'Belum ada pull request' : error ? 'Pull request gagal dimuat' : 'Memuat…' }), el('p', { className: 'dim', textContent: list ? 'Pull request meminta perubahan di sebuah branch digabung, setelah dilihat dan diperiksa dulu.' : error || '' }));
+  }
+  if (prInfo?.path !== path || prInfo.number !== number) {
+    prInfo = null; pane(false); $('path').textContent = ''; $('diff').replaceChildren(el('div', { className: 'hunk', textContent: 'Memuat…' }));
+  }
+  try {
+    const next = await call('pullInfo', { path, number });
+    if (stale()) return;
+    prInfo = { ...next, path, time: Date.now() };
+    const key = path + '\0' + number + next.sha + next.base;
+    if (prDiff.key !== key) { const d = await call('pullDiff', { path, number }); if (stale()) return; prDiff = { ...d, key }; }
+    pane(false); $('prHead').hidden = false; drawPr();
+    if (shown !== key) { shown = key; drawDiff(prDiff, '', true); $('diff').scrollTo(0, 0); }
+    $('path').textContent = prInfo.files + ' file berubah, +' + prInfo.add + ' −' + prInfo.del;
+  } catch (e) {
+    if (stale()) return;
+    shown = null;
+    if (prInfo) oops(e); else $('diff').replaceChildren(el('div', { className: 'hunk bad', textContent: e.message }));
+  }
+}
+const prChecks = (c) => !c.total ? '' : c.bad.length ? 'Pemeriksaan gagal: ' + c.bad.slice(0, 3).join(', ') + (c.bad.length > 3 ? ' +' + (c.bad.length - 3) : '') : c.running ? c.running + ' dari ' + c.total + ' pemeriksaan masih berjalan' : c.total + ' pemeriksaan lolos';
+function drawPr() {
+  const p = prInfo, line = (state, text) => el('div', { className: 'state' }, el('span', { className: 'dot ' + state }), el('small', { className: state === 'gagal' ? 'bad' : '', textContent: text }));
+  const here = p.own ? st.branch === p.head : st.pr === p.number;
+  const scroll = $('prBody')?.scrollTop;
+  $('prHead').replaceChildren(el('h2', { textContent: p.title }),
+    el('small', { textContent: '#' + p.number + ' oleh ' + p.by + ' · ' + p.commits + ' commit dari ' + (p.outside ? (p.from || 'fork yang sudah dihapus') + ':' : '') + p.head + ' ke ' + p.base }),
+    ...(p.body.trim() ? [el('div', { id: 'prBody', textContent: p.body.trim() })] : []),
+    ...(!p.open ? [line('', 'Sudah ditutup atau digabung.')] : [
+      p.conflict ? line('gagal', 'Bentrok dengan ' + p.base + '. Perbaiki dulu sebelum digabung.') : line(p.unknown ? 'jalan' : 'ok', p.unknown ? 'GitHub masih mengecek konflik' : 'Tidak bentrok dengan ' + p.base),
+      ...(p.checks.total ? [line(p.checks.state || '', prChecks(p.checks))] : []), ...(p.draft ? [line('', 'Masih draft')] : [])]),
+    ...(p.outside && p.by !== st.account ? [el('small', { textContent: 'Kode dari luar repo ini. Baca dulu perubahannya sebelum menjalankannya di laptop.' })] : []),
+    el('div', { className: 'acts' },
+      ...(p.open && p.push && !p.conflict && !p.draft && p.methods.length ? [el('button', { id: 'prMerge', className: 'main', textContent: 'Gabungkan', disabled: working, onclick: () => mergePr(p) })] : []),
+      ...(p.open && !here ? [el('button', { id: 'prTry', textContent: 'Coba di laptop', disabled: working, onclick: () => tryPr(p.number, p.own ? p.head : 'pr-' + p.number) })] : []),
+      el('button', { textContent: 'Buka di GitHub', onclick: () => call('pullOpen', { path: cur, number: p.number }).catch(oops) })));
+  if (scroll) $('prBody').scrollTop = scroll;
+}
+function tryPr(number, name) {
+  const path = cur;
+  if (name) return moveTo(name, (p, stash) => call('pullCheckout', { path: p, number, stash }));
+  job(() => call('pullCheckout', { path, number }), 'Sudah versi terbaru dari pull request #' + number + '.');
+}
+const METHODS = { merge: ['Merge commit', 'Semua commit dipertahankan, ditambah satu commit merge.'], squash: ['Squash', 'Semua commit diringkas menjadi satu.'], rebase: ['Rebase', 'Commit disusun berurutan tanpa commit merge.'] };
+async function mergePr(p) {
+  const { path } = p, c = p.checks;
+  const warn = c.bad.length || c.running ? ' ' + prChecks(c) + '.' : p.blocked ? ' Syarat dari pemilik repo belum semuanya terpenuhi, misalnya review.' : '';
+  const method = await ask({ title: 'Gabungkan #' + p.number + ' ke ' + p.base + '?', text: 'Langsung digabung di GitHub sebagai ' + st.account + '.' + warn, yes: 'Gabungkan', danger: !!warn, options: p.methods.map((m) => [m, ...METHODS[m]]) });
+  if (method) job(async () => { await call('pullMerge', { path, number: p.number, sha: p.sha, method }); delete P[path]; prInfo = null; }, 'Pull request #' + p.number + ' sudah digabung ke ' + p.base + '.');
+}
+const pf = $('prForm').elements;
+let prFrom = null, prBusy = false;
+async function openPrForm() {
+  if (working || prBusy) return;
+  if (st.branch.startsWith('(')) return say('Pilih branch dulu.', true);
+  const path = cur, branch = st.branch;
+  let d;
+  prBusy = $('prNew').disabled = true;
+  try { d = await call('pullPrep', { path }); } catch (e) { return oops(e); } finally { prBusy = false; $('prNew').disabled = working; }
+  if (path !== cur || branch !== st?.branch) return;
+  if (!d.fork && branch === d.main) {
+    if (await ask({ title: 'Buat branch dulu', text: 'Pull request dikirim dari branch lain, bukan dari ' + branch + '. Commit perubahan Anda di branch baru itu, lalu buat pull request.', yes: 'Buat branch' })) newBranch();
+    return;
+  }
+  prFrom = { path, branch };
+  $('prText').textContent = 'Dari branch ' + branch + ' ke ' + d.base + ', sebagai ' + st.account + '.' + (st.ahead || !st.upstream ? ' Commit yang belum di-push ikut dikirim.' : '') + (st.files.length ? ' ' + st.files.length + ' file yang belum di-commit tidak ikut.' : '');
+  pf.base.replaceChildren(...d.branches.filter((b) => d.fork || b !== branch).map((b) => el('option', { value: b, textContent: b })));
+  pf.base.value = d.main; pf.title.value = d.title; pf.body.value = d.body; pf.draft.checked = false; $('prErr').hidden = true;
+  $('prDlg').showModal();
+}
+$('prNew').onclick = openPrForm;
+$('prCancel').onclick = () => $('prDlg').close();
+$('prDlg').oncancel = (e) => { if (prBusy) e.preventDefault(); };
+$('prForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (prBusy) return;
+  const { path, branch } = prFrom, busy = (on) => { prBusy = $('prGo').disabled = $('prCancel').disabled = on; $('prGo').replaceChildren(...(on ? [icon('sync-i', 'spin'), 'Mengirim…'] : ['Buat pull request'])); };
+  busy(true); $('prErr').hidden = true;
+  try {
+    const { number } = await call('pullCreate', { path, branch, title: pf.title.value, body: pf.body.value, base: pf.base.value, draft: pf.draft.checked });
+    $('prDlg').close(); delete P[path];
+    if (path === cur) { openPr = number; tab = 'pr'; st = null; await loadStatus(); }
+    say('Pull request #' + number + ' dibuat.');
+  } catch (err) { fail('prErr', err); loadStatus().catch(() => {}); }
+  busy(false);
+};
+setInterval(() => { // selama pemeriksaan berjalan, dicek lebih sering
+  if (document.hidden || working || !cur || !st || tab !== 'pr' || $('repo').hidden || !P[cur]) return;
+  const wait = prInfo && (prInfo.unknown || prInfo.checks.running) ? 10_000 : 60_000;
+  if (Date.now() - (prInfo?.time ?? P[cur].time) > wait) loadPulls(Date.now() - P[cur].time > 55_000).catch(() => {});
+}, 5000);
 
 // ---------- clone dan publikasi ----------
 let cloneRepos = [], cloning = false;
@@ -1166,7 +1330,7 @@ setInterval(poll, 4000);
 setInterval(() => { if (!document.hidden) loadBadges(); }, 30_000);
 addEventListener('focus', () => { poll(); loadBadges(); });
 new EventSource('/alive');
-const VERSION = 9;
+const VERSION = 10;
 fetch('/ping').then((r) => r.json()).then(({ version }) => {
   if (version === VERSION) return refresh();
   $('side').hidden = true; document.body.style.gridTemplateColumns = '1fr';

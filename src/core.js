@@ -166,21 +166,25 @@ export async function state() {
   };
 }
 
-export async function api(url, token, body) {
-  const headers = { 'User-Agent': '9git', Accept: 'application/vnd.github+json' };
+/** Error dari GitHub membawa status dan reason, supaya pemanggil bisa menjelaskannya sesuai konteks. */
+export async function api(url, token, body, { method = body ? 'POST' : 'GET', accept } = {}) {
+  const headers = { 'User-Agent': '9git', Accept: accept || 'application/vnd.github+json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   let res;
   try {
     res = await fetch('https://api.github.com' + url, {
-      headers, signal: AbortSignal.timeout(15000), ...(body && { method: 'POST', body: JSON.stringify(body) }),
+      headers, signal: AbortSignal.timeout(15000), method, ...(body && { body: JSON.stringify(body) }),
     });
   } catch {
     throw new UserError('Tidak bisa menghubungi GitHub. Cek koneksi internet.');
   }
   if (res.status === 401) throw new UserError('Token ditolak GitHub (salah, kedaluwarsa, atau dicabut).');
-  if (res.status === 422) throw new UserError('GitHub menolak: nama repo sudah dipakai atau tidak valid.');
-  if (!res.ok) throw Object.assign(new UserError(`GitHub menjawab ${res.status}.`), { status: res.status });
-  return res.json();
+  if (!res.ok) {
+    const info = await res.json().catch(() => null);
+    const reason = [...(Array.isArray(info?.errors) ? info.errors : []).map((e) => e?.message), info?.message].find((t) => typeof t === 'string' && t) || '';
+    throw Object.assign(new UserError(res.status === 422 ? `GitHub menolak: ${reason || 'data tidak valid'}` : `GitHub menjawab ${res.status}.`), { status: res.status, reason });
+  }
+  return accept ? res.text() : res.json();
 }
 
 function upsert(username, profile) {
