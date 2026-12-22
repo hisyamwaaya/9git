@@ -1,0 +1,10 @@
+{
+  "name": "9git",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Router multi-akun GitHub: push otomatis memakai akun yang benar",
+  "type": "module",
+  "bin": { "9git": "bin/9git.js" },
+  "scripts": { "start": "node bin/9git.js", "test": "node --test" },
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,8 @@
+node_modules/
+*.log
+*.tmp
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json

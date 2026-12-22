@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9git</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABIElEQVR4nO3bQQ7CMAwF0e45H5fh8rBEqqoqdWKP7XxLbMHzghCL9DiM8/q8v5le1o6SsWEodAAKQS+NItDLogj0kigCvRyKQC+FI9ALoQD0MjjCyje9Gjo0BGBk6GA3gCdDRwvgDBAZnxJBAAIQQAkAL8iw/wDWpb1ASwB4wi4F8DqpUgB3S3t/q2Y+RwACEEA+AOu0AIiMTwcwM6UBZmdmXxxgNHB1eAoAz5NNDTB66i0BsoSHA2Q69XCArPEpAKjwFAB0PApAh2MAdDAKQMdiAHSkACIAKv3wLQd4MnSwAFYDWIaOFoAABPAHmL0nVBlAt8QEoJuiuiu87Y1xPS+w81Mjl/G7INzGd0cYiu+K8Ci+G4IpvgPEdHglFGvHDyn+5hkiB3b0AAAAAElFTkSuQmCC">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #1b1c20); --side: light-dark(#f4f4f6, #151619); --raise: light-dark(#ffffff, #26282e);
+  --hover: light-dark(#e9e9ed, #26282e); --pick: light-dark(#dfe0e6, #30333b);
+  --ink: light-dark(#1c1d22, #ececf0); --dim: light-dark(#62646f, #9b9dab); --line: light-dark(#e1e2e7, #2d2f36); --edge: light-dark(#c6c8d1, #434650);
+  --add: light-dark(#e3f6e8, #17352296); --addn: light-dark(#1a7f37, #57c878); --del: light-dark(#fdeaea, #4a1f2396); --deln: light-dark(#c22f3a, #ff8a8f); --warn: light-dark(#946200, #e5b450);
+  --me: #5b5e6b; --shadow: 0 8px 28px rgb(0 0 0 / .22), 0 1px 3px rgb(0 0 0 / .16);
+  --mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; overflow: hidden; display: grid; grid-template-columns: 248px minmax(0, 1fr); background: var(--bg); color: var(--ink); font: 13.5px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+h3 { font-size: 14px; font-weight: 600; }
+small, .dim { color: var(--dim); }
+small { font-size: 12px; }
+.bad { color: var(--deln); } .good { color: var(--addn); }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.grow { flex: 1; min-width: 0; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+* { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+:focus-visible { outline: 2px solid light-dark(#2f6fde, #7aa7ff); outline-offset: 1px; }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--edge); background: var(--hover); }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; }
+button.main:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); opacity: .88; }
+button.danger { background: #c22f3a; border-color: #c22f3a; color: #fff; font-weight: 600; }
+button.danger:hover:not(:disabled) { background: #a92731; }
+button.flat { border-color: transparent; background: none; }
+button.flat:hover:not(:disabled) { background: var(--hover); border-color: transparent; }
+button.icon { width: 32px; padding: 0; }
+input:not([type=checkbox]), textarea, select { width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 6px; background: light-dark(#fff, #17181b); }
+textarea { height: auto; padding: 8px 10px; resize: none; display: block; }
+::placeholder { color: var(--dim); opacity: 1; }
+input[type=checkbox] { width: 15px; height: 15px; margin: 0; flex: none; accent-color: light-dark(#1c1d22, #d6d7de); }
+
+select { cursor: pointer; }
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: flex; align-items: center; }
+  select::picker-icon { content: ""; width: 7px; height: 7px; border: solid var(--dim); border-width: 0 1.5px 1.5px 0; rotate: 45deg; margin: -4px 2px 0 auto; }
+  ::picker(select) { border: 1px solid var(--line); border-radius: 8px; background: var(--raise); box-shadow: var(--shadow); padding: 5px; margin-top: 4px; max-height: 320px; min-width: max(anchor-size(width), 180px); }
+  option { padding: 7px 9px; border-radius: 5px; gap: 8px; }
+  option:hover, option:focus { background: var(--pick); outline: none; }
+  option::checkmark { font-size: 12px; }
+}
+
+.av { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--c, var(--me)); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; text-transform: uppercase; }
+.av.big { width: 34px; height: 34px; font-size: 15px; }
+.av.none { background: none; border: 1.5px dashed var(--edge); color: var(--dim); }
+
+/* sisi kiri */
+#side { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+#brand { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 10px 0 16px; flex: none; }
+#brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+#find { margin: 0 10px 8px; width: auto; height: 30px; flex: none; }
+#repos { flex: 1; overflow: auto; min-height: 0; padding: 0 8px 12px; }
+.group { display: flex; align-items: center; gap: 8px; padding: 14px 8px 5px; font-weight: 600; }
+#repos > .group:first-child { padding-top: 4px; }
+.repo { display: flex; width: 100%; height: 30px; justify-content: flex-start; border: 0; background: none; padding: 0 8px 0 38px; font-weight: 400; }
+.repo:hover { background: var(--hover) !important; }
+.repo[aria-current=true] { background: var(--pick) !important; font-weight: 600; }
+.repo > .cut { flex: 1; text-align: left; }
+.marks { margin-left: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; color: var(--dim); flex: none; }
+.marks i { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.marks span { display: flex; align-items: center; gap: 2px; }
+.marks svg { width: 12px; height: 12px; stroke-width: 2; }
+#sideFoot { border-top: 1px solid var(--line); padding: 8px; flex: none; }
+#openSettings { width: 100%; height: 38px; justify-content: flex-start; padding: 0 8px; }
+#openSettings[aria-current=true] { background: var(--pick); }
+.menu { margin: 4px 0; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); color: inherit; box-shadow: var(--shadow); min-width: 210px; position-area: bottom span-left; position-try-fallbacks: flip-inline; }
+.menu button { width: 100%; justify-content: flex-start; border: 0; background: none; padding: 0 9px; }
+
+#addMenu { position-area: bottom span-right; }
+
+/* repo */
+#stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#repo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#bar { display: flex; align-items: center; min-height: 56px; padding: 0 12px 0 0; border-bottom: 1px solid var(--line); flex: none; gap: 4px; }
+.seg { position: relative; display: flex; align-items: center; gap: 10px; width: 220px; min-width: 0; height: 56px; padding-left: 16px; border-right: 1px solid var(--line); flex: 0 1 auto; }
+.seg:hover { background: var(--hover); }
+.seg > div { flex: 1; min-width: 0; }
+.seg small { position: absolute; top: 9px; pointer-events: none; }
+.seg select { overflow: hidden; white-space: nowrap; height: 56px; border: 0; border-radius: 0; background: none; padding: 17px 14px 0 0; font-weight: 600; }
+.seg select:focus-visible { outline-offset: -3px; }
+#sync { flex: none; min-width: 148px; height: 38px; padding: 0 16px; font-weight: 600; margin-left: 6px; }
+#sync.go { background: var(--c, var(--ink)); border-color: transparent; color: #fff; }
+#sync.go:not([style]) { color: var(--bg); }
+#sync.go:hover:not(:disabled) { filter: brightness(1.12); }
+.note { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--line); background: light-dark(#fff6df, #33290f); flex: none; }
+.note svg { color: var(--warn); }
+#work { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+#left { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.tabs { display: flex; height: 38px; border-bottom: 1px solid var(--line); flex: none; }
+.tabs button { flex: 1; height: 100%; border: 0; border-radius: 0; background: none; color: var(--dim); }
+.tabs button[aria-selected=true] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px var(--ink); }
+.count { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--pick); color: var(--ink); font-size: 11.5px; line-height: 18px; }
+#allRow { display: flex; gap: 10px; align-items: center; height: 34px; padding: 0 14px; color: var(--dim); border-bottom: 1px solid var(--line); flex: none; cursor: pointer; }
+#allRow button { height: 26px; width: 26px; margin-right: -5px; }
+#fileMenu { position: fixed; inset: auto; position-area: none; margin: 0; }
+#files { flex: 1; overflow: auto; min-height: 0; }
+.file { display: flex; align-items: center; padding-left: 14px; }
+.file:hover { background: var(--hover); }
+.file[data-on=true], .commit[aria-current=true] { background: var(--pick) !important; }
+.file button { flex: 1; min-width: 0; height: 32px; justify-content: flex-start; border: 0; background: none !important; padding: 0 12px 0 10px; border-radius: 0; }
+.file button > span { flex: 1; text-align: left; }
+.tag { width: 17px; height: 17px; border-radius: 4px; display: grid; place-items: center; font: 600 12px/1 var(--mono); flex: none; border: 1px solid currentColor; }
+.ubah { color: var(--warn); } .baru { color: var(--addn); } .hapus, .konflik { color: var(--deln); }
+#commitForm { padding: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; flex: none; background: var(--side); }
+#who { display: flex; align-items: center; gap: 8px; }
+#who .av { width: 18px; height: 18px; font-size: 10px; }
+#commit { height: 34px; }
+.commit { display: block; width: 100%; height: auto; padding: 9px 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; text-align: left; }
+.commit > * { display: block; }
+#right { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#path { height: 38px; padding: 0 16px; display: flex; align-items: center; border-bottom: 1px solid var(--line); flex: none; }
+#diff { flex: 1; overflow: auto; min-height: 0; font: 12.5px/20px var(--mono); }
+.lines { min-width: max-content; padding-bottom: 16px; }
+.l { display: grid; grid-template-columns: 46px 46px 22px 1fr; white-space: pre; min-height: 20px; tab-size: 4; }
+.l i { font-style: normal; text-align: right; padding-right: 10px; color: var(--dim); opacity: .75; user-select: none; }
+.l b { font-weight: 400; text-align: center; user-select: none; }
+.l span { padding-right: 24px; }
+.l.add { background: var(--add); } .l.add b { color: var(--addn); } .l.del { background: var(--del); } .l.del b { color: var(--deln); }
+.hunk { color: var(--dim); background: var(--side); padding: 3px 16px; white-space: pre; }
+.fname { font: 600 13px/1 "Segoe UI Variable Text", "Segoe UI", sans-serif; padding: 12px 16px; border-block: 1px solid var(--line); background: var(--bg); }
+.lines > .fname:first-child { border-top: 0; }
+
+.empty { margin: auto; padding: 32px; max-width: 400px; text-align: center; display: grid; justify-items: center; gap: 8px; }
+.empty > svg { width: 40px; height: 40px; stroke-width: 1; color: var(--dim); margin-bottom: 6px; }
+.empty .acts { margin-top: 12px; justify-content: center; }
+.acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+button.seg { border: 0; border-right: 1px solid var(--line); border-radius: 0; background: none; justify-content: flex-start; text-align: left; padding-right: 12px; font-weight: 600; }
+button.seg:hover:not(:disabled) { background: var(--hover); }
+button.seg > div { padding-top: 17px; display: flex; align-items: center; gap: 7px; }
+button.seg small { font-weight: 400; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--edge); }
+.dot.ok { background: var(--addn); } .dot.jalan { background: var(--warn); animation: pulse 1.2s ease-in-out infinite; } .dot.gagal { background: var(--deln); }
+@keyframes pulse { 50% { opacity: .35; } }
+#actions { width: 170px; }
+#deployMenu, #actionsMenu { position-area: bottom span-right; width: 340px; padding: 0; max-height: 75vh; overflow: auto; }
+#actionsMenu .place:last-child { border-bottom: 0; }
+#deployMenu .place strong { white-space: normal; } .place small { display: block; overflow-wrap: anywhere; } .place strong + small { flex: none; }
+#stage .place { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+#stage .place > div:first-child { display: flex; align-items: center; gap: 8px; }
+#stage .menu .acts { justify-content: flex-start; margin-top: 9px; }
+#deployMenu button, #actionsMenu button { width: auto; border: 1px solid var(--edge); padding: 0 11px; height: 30px; }
+#deployMenu form { padding: 12px 14px; display: grid; gap: 7px; }
+#deployMenu form > div { display: flex; gap: 8px; }
+#deployMenu form button { height: 34px; }
+.host { font-size: 11.5px; font-weight: 400; color: var(--dim); flex: 0 1 auto; max-width: 84px; overflow: hidden; text-overflow: ellipsis; }
+.host.gagal { color: var(--deln); }
+#undoRow { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 14px; border-top: 1px solid var(--line); flex: none; }
+#undoRow button { height: 28px; padding: 0 10px; }
+
+/* pengaturan */
+#settings { overflow: auto; flex: 1; }
+#settings > div { max-width: 740px; margin: 0 auto; padding: 32px 28px 64px; display: grid; gap: 32px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.head p { margin-top: 2px; }
+.box { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 7px 10px 7px 14px; }
+.row + .row, .box > form { border-top: 1px solid var(--line); }
+#accounts .row { min-height: 58px; }
+.pill { font-size: 11.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--edge); color: var(--dim); margin-left: 6px; }
+.switch { appearance: none; width: 38px !important; height: 22px !important; border-radius: 11px; background: var(--edge); position: relative; cursor: pointer; transition: background .15s; }
+.switch::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 16px; border-radius: 50%; background: #fff; transition: translate .15s; }
+.switch:checked { background: light-dark(#1a7f37, #2f9e52); } .switch:checked::after { translate: 16px; }
+.inline { display: flex; gap: 8px; padding: 10px; background: var(--side); }
+.inline button { height: 34px; }
+
+dialog { color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 22px; width: min(440px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog h2 { font-size: 17px; }
+dialog form { display: grid; gap: 14px; margin-top: 16px; }
+dialog p { overflow-wrap: anywhere; }
+dialog label:not(.check) { display: grid; gap: 5px; font-weight: 600; }
+dialog label input, dialog label select { font-weight: 400; }
+.check { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+#cloneList { height: 230px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+#cloneList button { width: 100%; border: 0; background: none; justify-content: flex-start; padding: 0 9px; }
+#cloneList button:hover, #cloneList button[aria-pressed=true] { background: var(--pick); }
+#cloneList p { padding: 12px; }
+#cloneErr { white-space: pre-line; }
+
+#toast { position: fixed; right: 20px; bottom: 20px; margin: 0; inset-inline-start: auto; top: auto; max-width: min(440px, calc(100vw - 40px)); display: none; align-items: flex-start; gap: 10px; padding: 11px 8px 11px 14px; border: 1px solid var(--edge); border-radius: 8px; background: var(--raise); color: inherit; box-shadow: var(--shadow); }
+#toast:popover-open { display: flex; }
+#toast svg { margin-top: 2px; }
+#toast p { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; padding-right: 6px; }
+#toast button { height: 22px; width: 22px; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (max-width: 900px) {
+  body { grid-template-columns: 190px minmax(0, 1fr); } #work { grid-template-columns: 240px minmax(0, 1fr); }
+  .seg { width: 160px; padding-left: 10px; gap: 7px; } #deploy > svg, #actions > svg { display: none; } #actions { width: 100px; } #sync { min-width: 0; padding: 0 12px; } .l { grid-template-columns: 0 40px 20px 1fr; } .l i:first-child { visibility: hidden; padding: 0; overflow: hidden; }
+}
+@media (max-width: 660px) {
+  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: auto; }
+  #side { border-right: 0; border-bottom: 1px solid var(--line); max-height: 220px; }
+  #bar { flex-wrap: wrap; padding-bottom: 8px; } .seg { flex: 1 1 45%; } #sync { flex: 1; margin-left: 12px; }
+  #work { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(260px, 1fr) minmax(200px, 1fr); } #left { border-right: 0; border-bottom: 1px solid var(--line); }
+  .inline, .row { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-branch" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.75"/><circle cx="4.5" cy="12.5" r="1.75"/><circle cx="11.5" cy="5.5" r="1.75"/><path d="M4.5 5.25v5.5M11.5 7.25c0 2.5-4 1.5-6.4 3.6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4"/></symbol>
+  <symbol id="i-sync-i" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 0 1-9.9 3.3M2.500 8a5.500 5.500 0 0 1 9.900-3.300M12.600 2v2.900H9.700M3.400 14v-2.900h2.900"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><path d="M3 8h.01M8 8h.01M13 8h.01" stroke-width="2.500"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.750 4.250c0-.6.4-1 1-1h3.500l1.500 1.750h5.500c.6 0 1 .4 1 1v6c0 .6-.4 1-1 1H2.750c-.6 0-1-.4-1-1z"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 16 16"><path d="M4.500 12.500a3 3 0 0 1-.3-6 4 4 0 0 1 7.700.6 2.700 2.700 0 0 1-.2 5.400zM8 12V8M6.300 9.600 8 11.700l1.700-2.100"/></symbol>
+  <symbol id="i-link" viewBox="0 0 16 16"><path d="M9 2.500h4.500V7M13.500 2.500 7.500 8.500M11.500 9.500v3c0 .6-.4 1-1 1h-7c-.6 0-1-.4-1-1v-7c0-.6.4-1 1-1h3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3 8.500 3.300 3.300L13 5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2 14.500 13.500h-13zM8 6.500v3M8 11.500h.01"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 1.700 2.700 3.700 2.700 6S10 12.300 8 14c-2-1.700-2.700-3.700-2.700-6S6 3.700 8 2z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m6.700 5.700 3.600 2.300-3.600 2.300z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 16 16"><path d="M3 6.500h6.500a3.500 3.500 0 0 1 0 7H6M6 3.500l-3 3 3 3"/></symbol>
+  <symbol id="i-users" viewBox="0 0 16 16"><circle cx="6" cy="5" r="2.500"/><path d="M1.500 13.500c0-2.500 2-4 4.500-4s4.500 1.500 4.500 4M10.500 2.700a2.500 2.500 0 0 1 0 4.600M12 9.900c1.500.5 2.500 1.800 2.500 3.600"/></symbol>
+</svg>
+
+<nav id="side" aria-label="Repo">
+  <div id="brand"><h1>9git</h1><button class="flat icon" popovertarget="addMenu" aria-label="Tambah repo" title="Tambah repo"><svg class="i"><use href="#i-plus"/></svg></button></div>
+  <div id="addMenu" class="menu" popover>
+    <button id="openClone"><svg class="i"><use href="#i-cloud"/></svg>Clone dari GitHub</button>
+    <button id="openLocal"><svg class="i"><use href="#i-folder"/></svg>Tambah folder di laptop</button>
+  </div>
+  <input id="find" type="search" placeholder="Cari repo" aria-label="Cari repo" hidden>
+  <div id="repos"></div>
+  <div id="sideFoot"><button id="openSettings" class="flat"><svg class="i"><use href="#i-users"/></svg><span>Akun dan pengaturan</span></button></div>
+</nav>
+
+<div id="stage">
+<div id="welcome" class="empty" hidden></div>
+
+<section id="repo" aria-label="Repo terpilih" hidden>
+  <div id="bar">
+    <label class="seg"><svg class="i"><use href="#i-branch"/></svg><div><small>Branch</small><select id="branch"></select></div></label>
+    <label class="seg" id="accountBox"><span id="accountAv"></span><div><small>Akun</small><select id="account"></select></div></label>
+    <button class="seg" id="deploy" popovertarget="deployMenu"><svg class="i"><use href="#i-globe"/></svg><div><small>Deploy</small><span class="dot" id="deployDot"></span><span class="cut" id="deployText"></span></div></button>
+    <div id="deployMenu" class="menu" popover>
+      <div id="places"></div>
+      <form id="siteForm"><label for="siteUrl">Alamat situs</label><div><input id="siteUrl" autocomplete="off" spellcheck="false" placeholder="nama.netlify.app"><button>Simpan</button></div><small>Isi kalau layanannya tidak terdeteksi, atau situsnya memakai domain sendiri.</small></form>
+    </div>
+    <button class="seg" id="actions" popovertarget="actionsMenu" hidden><svg class="i"><use href="#i-play"/></svg><div><small>Actions</small><span class="dot" id="actionsDot"></span><span class="cut" id="actionsText"></span></div></button>
+    <div id="actionsMenu" class="menu" popover></div>
+    <span class="grow"></span>
+    <button class="flat icon" popovertarget="repoMenu" aria-label="Menu repo" title="Menu repo"><svg class="i"><use href="#i-more"/></svg></button>
+    <div id="repoMenu" class="menu" popover>
+      <button id="reveal"><svg class="i"><use href="#i-folder"/></svg>Buka folder</button>
+      <button id="web"><svg class="i"><use href="#i-link"/></svg>Lihat di GitHub</button>
+      <button id="forget"><svg class="i"><use href="#i-x"/></svg>Lepas dari daftar</button>
+    </div>
+    <button id="sync"></button>
+  </div>
+  <div id="sshNote" class="note"><svg class="i"><use href="#i-alert"/></svg><span class="grow">Repo ini memakai SSH, jadi akunnya belum bisa dipilih.</span><button id="toHttps">Ubah ke HTTPS</button></div>
+  <div id="mergeNote" class="note"><svg class="i"><use href="#i-alert"/></svg><span class="grow">Merge belum selesai. Perbaiki file yang konflik, lalu commit semuanya.</span><button id="abort">Batalkan merge</button></div>
+  <div id="work">
+    <div id="left">
+      <div class="tabs" role="tablist"><button id="tabChanges" role="tab">Perubahan <span class="count" id="nChanges"></span></button><button id="tabLog" role="tab">Riwayat</button></div>
+      <label id="allRow"><input type="checkbox" id="all"><span id="allText" class="grow"></span><button type="button" class="flat icon" id="dropAll" aria-label="Buang perubahan file yang dipilih" title="Buang perubahan file yang dipilih"><svg class="i"><use href="#i-undo"/></svg></button></label>
+      <div id="fileMenu" class="menu" popover><button id="dropOne"><svg class="i"><use href="#i-undo"/></svg>Buang perubahan</button></div>
+      <div id="files"></div>
+      <div id="undoRow"><small class="grow cut" id="undoText"></small><button class="flat" id="undo" title="Perubahannya tetap ada, hanya commit-nya yang dibatalkan"><svg class="i"><use href="#i-undo"/></svg>Batalkan</button></div>
+      <form id="commitForm">
+        <textarea id="message" rows="3" aria-label="Pesan commit" placeholder="Apa yang berubah?"></textarea>
+        <div id="who"></div>
+        <button id="commit" class="main"></button>
+      </form>
+    </div>
+    <div id="right"><div id="path" class="cut"></div><div id="diff" tabindex="0" aria-label="Isi perubahan"></div><div id="clean" class="empty" hidden></div></div>
+  </div>
+</section>
+
+<main id="settings" hidden><div>
+  <section>
+    <div class="head"><div><h2>Akun</h2><p class="dim">Setiap akun cukup login sekali.</p></div><button id="add" class="main"><svg class="i"><use href="#i-plus"/></svg>Tambah akun</button></div>
+    <div id="accounts" class="box"></div>
+  </section>
+  <section>
+    <div class="head"><div><h3>Akun mana untuk repo mana</h3><p class="dim">Repo milik akun Anda sendiri diatur otomatis.</p></div></div>
+    <div class="box">
+      <div id="routes"></div>
+      <form id="ruleForm" class="inline">
+        <input name="target" placeholder="nama-org atau nama-org/repo" aria-label="Organisasi atau repo" required autocomplete="off" spellcheck="false">
+        <select name="username" aria-label="Akun" required></select>
+        <button>Tambah</button>
+      </form>
+    </div>
+  </section>
+  <section>
+    <div class="head"><h3>Aplikasi</h3></div>
+    <div class="box">
+      <label class="row"><div class="grow"><div>Pakai juga di terminal dan VS Code</div><small>Push dari luar 9git ikut memilih akun yang sama.</small></div><input type="checkbox" role="switch" class="switch" id="toggle"></label>
+      <div class="row"><div class="grow"><div>Ikon di Desktop</div><small>Buka 9git tanpa terminal.</small></div><button id="shortcut">Buat ikon</button></div>
+    </div>
+  </section>
+</div></main>
+</div>
+
+<div id="toast" popover="manual" role="status"><span id="toastIcon"></span><p class="grow" id="toastText"></p><button class="flat icon" id="toastX" aria-label="Tutup pesan"><svg class="i"><use href="#i-x"/></svg></button></div>
+
+<dialog id="askDlg" aria-labelledby="askTitle">
+  <h2 id="askTitle"></h2>
+  <form id="askForm"><p id="askText" class="dim"></p><input id="askInput" autocomplete="off" spellcheck="false" aria-labelledby="askTitle">
+    <div class="acts"><button type="button" id="askNo">Batal</button><button id="askYes"></button></div></form>
+</dialog>
+
+<dialog id="addDlg" aria-labelledby="addT">
+  <h2 id="addT">Tambah akun</h2>
+  <form id="addForm">
+    <label>Cara masuk<select name="mode">
+      <option value="browser">Lewat browser</option>
+      <option value="device">Pakai kode, bisa di browser lain</option>
+      <option value="token">Personal access token</option>
+    </select></label>
+    <label data-for="login">Username GitHub<input name="username" autocomplete="off" spellcheck="false"></label>
+    <label data-for="token">Token<input name="token" type="password" autocomplete="off"></label>
+    <p id="hint" class="dim"></p>
+    <p id="addErr" class="bad" role="alert" hidden></p>
+    <div class="acts"><button type="button" id="addCancel">Batal</button><button class="main" id="addGo">Masuk</button></div>
+  </form>
+</dialog>
+
+<dialog id="cloneDlg" aria-labelledby="cloneT">
+  <h2 id="cloneT">Clone dari GitHub</h2>
+  <form id="cloneForm">
+    <label>Akun<select name="username"></select></label>
+    <label>Repo<input name="url" required autocomplete="off" spellcheck="false" placeholder="Cari, atau tempel URL"></label>
+    <div id="cloneList"></div>
+    <div class="check" style="cursor:auto"><svg class="i"><use href="#i-folder"/></svg><span class="grow cut dim" id="cloneDir"></span><button type="button" id="cloneChange">Ganti</button></div>
+    <p id="cloneErr" class="bad" role="alert" hidden></p>
+    <div class="acts"><button type="button" id="cloneCancel">Batal</button><button class="main" id="cloneGo">Clone</button></div>
+  </form>
+</dialog>
+
+<dialog id="pubDlg" aria-labelledby="pubT">
+  <h2 id="pubT">Publikasikan ke GitHub</h2>
+  <form id="pubForm">
+    <label>Akun<select name="username"></select></label>
+    <label>Nama repo<input name="repo" required autocomplete="off" spellcheck="false"></label>
+    <label class="check"><input type="checkbox" name="priv" checked>Private, hanya bisa dilihat yang diberi akses</label>
+    <p id="pubErr" class="bad" role="alert" hidden></p>
+    <div class="acts"><button type="button" id="pubCancel">Batal</button><button class="main" id="pubGo">Buat repo dan push</button></div>
+  </form>
+</dialog>
+
+<dialog id="editDlg" aria-labelledby="editT">
+  <h2 id="editT"></h2>
+  <form id="editForm">
+    <p class="dim">Nama dan email yang tercatat di commit. Email kosong diisi otomatis dengan alamat noreply GitHub.</p>
+    <label>Nama<input name="name" autocomplete="off"></label>
+    <label>Email<input name="email" type="email" autocomplete="off"></label>
+    <p id="editErr" class="bad" role="alert" hidden></p>
+    <div class="acts"><button type="button" id="editCancel">Batal</button><button class="main">Simpan</button></div>
+  </form>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+// Sepuluh warna yang tetap terbaca dengan teks putih; urutannya mengikuti urutan akun.
+const COLORS = ['#2f6fde', '#b4530f', '#0f7b6c', '#a2459e', '#c03a52', '#6a55d4', '#4c7a1e', '#3a6f8f', '#8a5a2b', '#7a5c00'];
+let S = { accounts: [], routes: [] }, R = [], cur = null, st = null, tab = 'changes', openFile = null, openHash = null;
+let B = {}, D = {}, deploying = false, badging = false, working = false, seq = 0, shown = null, syncAct = null, editing = null, loggingIn = false;
+const off = new Set(), drafts = {};
+
+async function call(name, body = {}) {
+  let res;
+  try {
+    res = await fetch('/api/' + name, { method: 'POST', headers: { 'X-9git': '1' }, body: JSON.stringify(body) });
+  } catch { throw new Error('9git sudah berhenti. Tutup jendela ini, lalu buka 9git lagi.'); }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+}
+function icon(name, cls = '') {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  s.setAttribute('class', 'i ' + cls); u.setAttribute('href', '#i-' + name); s.append(u);
+  return s;
+}
+const color = (u) => { const i = S.accounts.findIndex((a) => a.username === u); return i < 0 ? '' : COLORS[i % COLORS.length]; };
+function avatar(u, big) {
+  const n = el('span', { className: 'av' + (big ? ' big' : '') + (u ? '' : ' none'), textContent: u ? u[0] : '?', ariaHidden: 'true' });
+  if (u) n.style.setProperty('--c', color(u));
+  return n;
+}
+let toastTimer;
+function say(text, bad) {
+  clearTimeout(toastTimer);
+  if ($('toast').matches(':popover-open')) $('toast').hidePopover();
+  if (!text) return;
+  $('toastText').textContent = text;
+  $('toastIcon').replaceChildren(icon(bad ? 'alert' : 'check', bad ? 'bad' : 'good'));
+  $('toast').showPopover();
+  if (!bad) toastTimer = setTimeout(() => say(''), 4500);
+}
+$('toastX').onclick = () => say('');
+const oops = (e) => say(e.message, true);
+const fail = (id, e) => { $(id).textContent = e.message; $(id).hidden = false; };
+
+/** Pengganti confirm/prompt. Hasil: true atau teks bila disetujui, null bila batal. */
+function ask({ title, text = '', yes, danger, input }) {
+  $('askTitle').textContent = title; $('askText').textContent = text; $('askText').hidden = !text;
+  $('askYes').textContent = yes; $('askYes').className = danger ? 'danger' : 'main';
+  $('askInput').hidden = !input; $('askInput').required = !!input; $('askInput').value = ''; $('askInput').placeholder = input || '';
+  return new Promise((done) => {
+    let result = null;
+    $('askForm').onsubmit = (e) => { e.preventDefault(); result = input ? $('askInput').value.trim() : true; $('askDlg').close(); };
+    $('askNo').onclick = () => $('askDlg').close();
+    $('askDlg').onclose = () => done(result);
+    $('askDlg').showModal();
+  });
+}
+
+// ---------- akun dan pengaturan ----------
+async function refresh() { S = await call('state'); draw(); await loadRepos(); if (cur) { st = null; await loadStatus(); } }
+async function act(fn, ok = '') {
+  try { await fn(); await refresh(); say(ok); } catch (e) { draw(); oops(e); }
+}
+const btn = (text, onclick) => el('button', { type: 'button', textContent: text, className: 'flat', onclick });
+
+function draw() {
+  $('toggle').checked = !!S.on;
+  $('accounts').replaceChildren(...S.accounts.map((a) => el('div', { className: 'row' }, avatar(a.username, true),
+    el('div', { className: 'grow' },
+      el('div', { className: 'cut' }, el('strong', { textContent: a.username }), ...(a.username === S.default ? [el('span', { className: 'pill', textContent: 'Default' })] : [])),
+      el('small', { className: a.connected ? '' : 'bad', textContent: a.connected ? a.email || 'Email commit diisi otomatis' : 'Perlu login ulang' })),
+    ...(a.connected ? [] : [el('button', { textContent: 'Login', onclick: () => openAdd(a.username) })]),
+    ...(a.username === S.default ? [] : [btn('Jadikan default', () => act(() => call('default', { username: a.username }), a.username + ' dipakai untuk repo yang tidak diatur.'))]),
+    btn('Ubah', () => openEdit(a)),
+    btn('Hapus', async () => {
+      if (await ask({ title: 'Hapus akun ' + a.username + '?', text: 'Akun ini juga logout dari Git di laptop ini. Repo di GitHub tidak terpengaruh.', yes: 'Hapus akun', danger: true })) act(() => call('remove', { username: a.username }), 'Akun ' + a.username + ' dihapus.');
+    }))));
+  if (!S.accounts.length) $('accounts').append(el('p', { className: 'row dim', textContent: 'Belum ada akun.' }));
+
+  const route = (name, user, last) => el('div', { className: 'row' }, el('span', { className: 'grow cut', textContent: name }), avatar(user), el('span', { className: 'cut', textContent: user || 'Pilih saat push' }), last);
+  $('routes').replaceChildren(...S.routes.filter((r) => !r.auto).map((r) => route(r.target.includes('/') ? r.target : 'Semua repo ' + r.target, r.username,
+    btn('Hapus', () => act(() => call('unrule', { target: r.target }), 'Aturan dihapus.')))), route('Repo lainnya', S.default, el('small', { textContent: 'Default' })));
+  fillAccounts($('ruleForm').username);
+  $('ruleForm').hidden = !S.accounts.length;
+}
+function fillAccounts(sel) {
+  const keep = sel.value || S.default;
+  sel.replaceChildren(...S.accounts.map((a) => el('option', { value: a.username, textContent: a.username })));
+  if (S.accounts.some((a) => a.username === keep)) sel.value = keep;
+}
+$('toggle').onchange = () => { const on = $('toggle').checked; act(() => call('toggle', { on }), on ? 'Aktif juga di terminal dan VS Code.' : 'Hanya berlaku di dalam 9git.'); };
+$('shortcut').onclick = () => call('shortcut').then(() => say('Ikon 9git sudah ada di Desktop.'), oops);
+$('ruleForm').onsubmit = (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  act(async () => { await call('rule', { target: f.target.value, username: f.username.value }); f.target.value = ''; }, 'Aturan ditambahkan.');
+};
+
+const hints = {
+  browser: 'GitHub terbuka di browser. Pastikan akun yang aktif di sana adalah akun ini.',
+  device: 'Muncul jendela berisi kode. Masukkan di github.com/login/device, di browser atau profil mana pun yang sudah masuk ke akun ini.',
+  token: 'Token classic butuh scope repo. Disimpan di Windows Credential Manager.',
+};
+function drawAdd() {
+  const f = $('addForm').elements, token = f.mode.value === 'token';
+  for (const l of $('addForm').querySelectorAll('[data-for]')) l.hidden = (l.dataset.for === 'token') !== token;
+  f.username.required = !token; f.token.required = token;
+  $('hint').textContent = hints[f.mode.value];
+  $('addGo').replaceChildren(...(loggingIn ? [icon('sync-i', 'spin'), 'Menunggu login…'] : ['Masuk']));
+  $('addGo').disabled = f.mode.disabled = f.username.disabled = f.token.disabled = loggingIn;
+}
+function openAdd(username = '') {
+  $('addForm').reset(); $('addForm').elements.username.value = username; $('addErr').hidden = true;
+  drawAdd(); $('addDlg').showModal();
+}
+$('add').onclick = () => openAdd();
+$('addForm').elements.mode.onchange = drawAdd;
+$('addForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target.elements, mode = f.mode.value, username = f.username.value, token = f.token.value;
+  loggingIn = true; $('addErr').hidden = true; drawAdd();
+  try {
+    if (mode === 'token') await call('token', { token });
+    else await call('login', { username, device: mode === 'device' });
+    await refresh();
+    loggingIn = false; $('addDlg').close(); say('Akun tersambung.');
+  } catch (err) { fail('addErr', err); }
+  loggingIn = false; drawAdd();
+};
+$('addCancel').onclick = () => $('addDlg').close();
+$('addDlg').onclose = () => { $('addForm').elements.token.value = ''; if (loggingIn) call('cancel').catch(() => {}); };
+
+function openEdit(a) {
+  editing = a.username; $('editT').textContent = 'Identitas ' + a.username; $('editErr').hidden = true;
+  $('editForm').elements.name.value = a.name; $('editForm').elements.email.value = a.email;
+  $('editDlg').showModal();
+}
+$('editCancel').onclick = () => $('editDlg').close();
+$('editForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  try { await call('edit', { username: editing, name: f.name.value, email: f.email.value }); await refresh(); $('editDlg').close(); say('Identitas disimpan.'); } catch (err) { fail('editErr', err); }
+};
+
+// ---------- daftar repo ----------
+async function loadRepos() {
+  R = (await call('repoList')).repos;
+  if (!R.some((r) => r.path === cur)) cur = null;
+  drawRepos();
+  if (R.some((r) => !B[r.path] && !r.missing)) loadBadges();
+  loadDeploys();
+  if (!cur && $('settings').hidden) show();
+}
+function drawRepos() {
+  $('find').hidden = R.length < 8;
+  const q = $('find').hidden ? '' : $('find').value.trim().toLowerCase(), groups = new Map();
+  const key = (r) => r.missing ? 'Folder hilang' : r.account ? '@' + r.account : r.remote ? 'Akun belum dipilih' : 'Belum di GitHub';
+  for (const r of R) if ((r.target || r.name).toLowerCase().includes(q)) groups.set(key(r), [...(groups.get(key(r)) || []), r]);
+  const out = [];
+  for (const [k, list] of [...groups].sort(([a], [b]) => (b[0] === '@') - (a[0] === '@') || a.localeCompare(b))) {
+    const user = k[0] === '@' ? k.slice(1) : null;
+    out.push(el('div', { className: 'group' }, avatar(user), el('span', { className: 'cut', textContent: user || k })));
+    for (const r of list.sort((a, b) => a.name.localeCompare(b.name))) {
+      const b = el('button', { className: 'repo', title: r.path, onclick: () => pick(r.path) }, el('span', { className: 'cut', textContent: r.name }), hostTag(r.path), marks(r.path));
+      b.setAttribute('aria-current', r.path === cur && $('settings').hidden);
+      out.push(b);
+    }
+  }
+  $('repos').replaceChildren(...out);
+  if (!out.length && q) $('repos').append(el('p', { className: 'group dim', textContent: 'Tidak ada yang cocok.' }));
+}
+function marks(path) {
+  const b = B[path], n = el('span', { className: 'marks' });
+  if (!b) return n;
+  const say = [];
+  if (runsOf(path).some((r) => r.state === 'gagal')) { n.append(icon('x', 'bad')); say.push('GitHub Actions gagal'); }
+  if (b.behind) { n.append(el('span', {}, icon('down'), String(b.behind))); say.push(b.behind + ' commit belum diambil'); }
+  if (b.ahead || b.unsent) { n.append(el('span', {}, icon('up'), String(b.ahead || ''))); say.push((b.ahead ? b.ahead + ' commit' : 'Branch') + ' belum di-push'); }
+  if (b.dirty) { n.append(el('i')); say.push('Ada perubahan belum di-commit'); }
+  n.title = say.join('\n');
+  if (say.length) { n.role = 'img'; n.ariaLabel = say.join(', '); }
+  return n;
+}
+// ---------- deploy ----------
+const DEPLOY = { ok: 'Berhasil', jalan: 'Sedang deploy', gagal: 'Gagal', mati: 'Tidak aktif' };
+const worst = (items) => ['gagal', 'jalan', 'ok'].find((s) => items.some((i) => i.state === s)) || '';
+const places = (path) => D[path]?.items || [];
+const RUNS = { ok: 'Berhasil', jalan: 'Sedang berjalan', gagal: 'Gagal', batal: 'Dibatalkan', lewat: 'Dilewati', izin: 'Menunggu persetujuan' };
+const runsOf = (path) => D[path]?.runs || [];
+const opener = (text, url) => el('button', { type: 'button', textContent: text, onclick: () => call('deployOpen', { path: cur, url }).catch(oops) });
+function drawActions() {
+  const runs = runsOf(cur), w = worst(runs), bad = runs.filter((r) => r.state === 'gagal').length;
+  $('actions').hidden = !runs.length || $('deploy').hidden;
+  $('actionsDot').className = 'dot ' + w;
+  $('actionsText').textContent = bad > 1 ? bad + ' gagal' : w === 'jalan' ? 'Berjalan' : RUNS[w || runs[0]?.state] || '';
+  $('actionsMenu').replaceChildren(...runs.map((r) => el('div', { className: 'place' },
+    el('div', {}, el('span', { className: 'dot ' + (RUNS[r.state] && ['ok', 'jalan', 'gagal'].includes(r.state) ? r.state : '') }), el('strong', { className: 'cut', textContent: r.name }), el('small', { textContent: RUNS[r.state] })),
+    el('small', { textContent: [r.title, r.branch, ago(r.at)].filter(Boolean).join(' · ') }),
+    ...(st.head && r.commit !== st.head ? [el('small', { textContent: 'Untuk commit ' + r.commit.slice(0, 7) + ', bukan commit terakhir di laptop.' })] : []),
+    ...r.failed.map((f) => el('small', { className: 'bad', textContent: 'Gagal di ' + f.job + (f.step ? ', langkah "' + f.step + '"' : '') })),
+    el('div', { className: 'acts' }, opener(r.failed.length ? 'Lihat penyebabnya' : 'Lihat di GitHub', r.failed[0]?.url || r.url)))));
+}
+function hostTag(path) {
+  const all = places(path), live = all.filter((i) => i.state !== 'mati'), items = live.length ? live : all, w = worst(items);
+  const names = [...new Set([...items.filter((i) => i.state === w), ...items].map((i) => i.provider))];
+  if (!names.length) return '';
+  return el('span', { className: 'host ' + w, textContent: names[0] + (names.length > 1 ? ' +' + (names.length - 1) : ''), title: items.map((i) => i.label + (i.state ? ': ' + DEPLOY[i.state] : '')).join('\n') });
+}
+/** Setelah push, GitHub butuh beberapa detik sebelum layanan hosting mulai melapor. */
+const waiting = (path) => { const d = D[path]; return !!d?.until && Date.now() < d.until && d.reported && !(d.items.length && d.items.every((i) => i.state === 'mati')) && !d.items.some((i) => ['github', 'actions'].includes(i.via) && i.state && i.commit === d.expect); };
+async function loadDeploy(path, fresh) {
+  const old = D[path], was = new Map(runsOf(path).map((r) => [r.id, r.state]));
+  try {
+    const next = await call('deployInfo', { path, fresh });
+    D[path] = { ...next, time: Date.now(), until: D[path]?.until, watch: D[path]?.watch, expect: D[path]?.expect, reported: D[path]?.reported || next.items.some((i) => i.via === 'github') };
+  } catch (e) { D[path] = { items: [], ...D[path], error: e.message, time: Date.now() }; }
+  if (JSON.stringify([old?.items, old?.runs]) !== JSON.stringify([D[path].items, D[path].runs])) drawRepos();
+  const done = runsOf(path).find((r) => was.get(r.id) === 'jalan' && ['ok', 'gagal'].includes(r.state));
+  if (done && !working) say('Actions ' + done.name + (done.state === 'ok' ? ' berhasil.' : ' gagal.'), done.state === 'gagal');
+  if (path === cur) drawDeploy();
+}
+async function loadDeploys() {
+  if (deploying) return;
+  deploying = true;
+  const queue = R.filter((r) => r.account && !r.missing && Date.now() - (D[r.path]?.time || 0) > 280_000).map((r) => r.path);
+  await Promise.all([1, 2, 3].map(async () => { for (let p; (p = queue.shift());) await loadDeploy(p); }));
+  deploying = false;
+}
+function drawDeploy() {
+  if (!st || !cur) return;
+  const d = D[cur], items = places(cur), wait = waiting(cur), names = [...new Set(items.map((i) => i.provider))];
+  $('deploy').hidden = !st.target || !st.account;
+  $('deployDot').className = 'dot ' + (wait ? 'jalan' : worst(items));
+  $('deployDot').hidden = !items.length;
+  $('deployText').textContent = !d ? 'Mengecek…' : items.length ? names.join(', ') : d.error ? 'Gagal dicek' : 'Belum terdeteksi';
+  $('deploy').title = items.length ? items.map((i) => i.label + ': ' + (wait ? 'Menunggu deploy' : DEPLOY[i.state] || 'Status tidak dilaporkan')).join('\n') : '';
+  drawActions();
+  if ($('siteUrl') !== document.activeElement) $('siteUrl').value = d?.manual || '';
+  $('places').replaceChildren(...(d?.error ? [el('p', { className: 'place bad', textContent: d.error })] : []), ...items.map((i) => {
+    const source = i.via === 'manual' ? 'Alamat diisi sendiri. Status tidak dilaporkan.' : i.via === 'homepage' ? 'Dari alamat situs di GitHub. Status tidak dilaporkan.' : i.via === 'actions' ? 'Lewat GitHub Actions di ' + i.branch + ', ' + ago(i.at) : i.via !== 'github' ? 'Ada file ' + i.via + '. Status tidak dilaporkan.' : null;
+    return el('div', { className: 'place' },
+      el('div', {}, el('span', { className: 'dot ' + (wait ? 'jalan' : i.state || '') }), el('strong', { className: 'cut', textContent: i.label }), el('small', { textContent: wait ? 'Menunggu deploy' : DEPLOY[i.state] || '' })),
+      el('small', { textContent: source || (wait ? 'Commit terakhir baru saja dikirim.' : (i.commit && d.sha && i.commit !== d.sha ? 'Memakai commit lama ' + i.commit.slice(0, 7) : 'Commit terakhir di ' + d.branch) + (i.at ? ', ' + ago(i.at) : '')) }),
+      ...(i.site || i.detail ? [el('div', { className: 'acts' }, ...(i.site ? [opener('Buka situs', i.site)] : []), ...(i.detail ? [opener(i.state === 'gagal' ? 'Lihat penyebabnya' : 'Detail deploy', i.detail)] : []))] : []));
+  }), ...(!items.length && d && !d.error ? [el('p', { className: 'place dim', textContent: 'Belum ada layanan hosting yang melapor ke GitHub untuk repo ini.' })] : []));
+}
+$('siteForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const path = cur, url = $('siteUrl').value;
+  $('siteUrl').blur();
+  try { await call('deploySite', { path, url }); await loadDeploy(path, true); say(url.trim() ? 'Alamat situs disimpan.' : 'Alamat situs dihapus.'); } catch (err) { oops(err); }
+};
+$('actionsMenu').ontoggle = $('deployMenu').ontoggle = (e) => { if (e.newState === 'open' && cur) loadDeploy(cur, true); };
+setInterval(() => { // lebih sering hanya selama ada deploy berjalan
+  if (document.hidden) return;
+  if (cur && !$('repo').hidden && (waiting(cur) || Date.now() < D[cur]?.watch || [...places(cur), ...runsOf(cur)].some((i) => i.state === 'jalan')) && Date.now() - D[cur].time > 7000) loadDeploy(cur, true);
+  loadDeploys();
+}, 8000);
+
+function setBadges(next) { if (JSON.stringify(next) !== JSON.stringify(B)) { B = next; drawRepos(); } }
+async function loadBadges() {
+  if (badging || !R.length) return;
+  badging = true;
+  try { setBadges((await call('repoBadges')).badges); } catch { /* dicoba lagi nanti */ } finally { badging = false; }
+}
+$('find').oninput = drawRepos;
+function show(view = cur ? 'repo' : 'welcome') {
+  for (const v of ['repo', 'welcome', 'settings']) $(v).hidden = v !== view;
+  $('openSettings').setAttribute('aria-current', view === 'settings');
+  drawRepos();
+  if (view !== 'welcome') return;
+  const none = !S.accounts.length;
+  $('welcome').replaceChildren(icon(none ? 'users' : 'branch'),
+    el('h2', { textContent: none ? 'Tambahkan akun GitHub' : R.length ? 'Pilih repo di sebelah kiri' : 'Ambil repo pertama Anda' }),
+    el('p', { className: 'dim', textContent: none ? 'Login sekali untuk setiap akun. Setelah itu 9git yang memilih akunnya.' : 'Atau tambahkan repo lain dari GitHub maupun dari laptop.' }),
+    el('div', { className: 'acts' }, ...(none ? [el('button', { className: 'main', textContent: 'Tambah akun', onclick: () => openAdd() })]
+      : [el('button', { className: 'main', textContent: 'Clone dari GitHub', onclick: openClone }), el('button', { textContent: 'Tambah folder', onclick: addLocal })])));
+}
+function reset(path) {
+  if (cur) drafts[cur] = $('message').value;
+  cur = path; st = null; openFile = openHash = shown = null; off.clear(); tab = 'changes';
+  $('message').value = drafts[path] || '';
+}
+async function pick(path) {
+  if (R.find((x) => x.path === path)?.missing) {
+    if (await ask({ title: 'Folder tidak ditemukan', text: path + ' mungkin sudah dipindah atau dihapus.', yes: 'Lepas dari daftar' })) job(() => call('repoForget', { path }), 'Repo dilepas dari daftar.');
+    return;
+  }
+  if (cur !== path) reset(path);
+  try { await loadStatus(); if (cur === path) show('repo'); } catch (e) { oops(e); }
+}
+async function addLocal() {
+  await job(async () => {
+    let r = await call('repoPick');
+    if (!r.path) return;
+    if (r.needsInit) {
+      if (!await ask({ title: 'Jadikan repo baru?', text: r.path + ' belum memakai Git.', yes: 'Buat repo' })) return;
+      r = await call('repoInit', { path: r.path });
+    }
+    reset(r.path);
+  });
+  if (cur && st) show('repo');
+}
+$('openLocal').onclick = () => { $('addMenu').hidePopover(); addLocal(); };
+$('openClone').onclick = () => { $('addMenu').hidePopover(); openClone(); };
+$('openSettings').onclick = () => show($('settings').hidden ? 'settings' : undefined);
+
+// ---------- repo terpilih ----------
+async function loadStatus() {
+  if (!cur) return;
+  const path = cur, n = ++seq, next = await call('repoStatus', { path });
+  if (n !== seq || path !== cur) return;
+  const changed = JSON.stringify(next) !== JSON.stringify(st);
+  st = next;
+  setBadges({ ...B, [path]: { dirty: st.files.length > 0, ahead: st.ahead, behind: st.behind, unsent: st.remote && !st.upstream && !st.unborn } });
+  if (tab === 'changes' && !st.files.some((f) => f.path === openFile)) openFile = st.files[0]?.path ?? null;
+  if (changed) drawRepo();
+  if (tab === 'changes') await loadDiff();
+  else if (changed) await loadLog();
+}
+function drawRepo() {
+  $('branch').replaceChildren(...st.branches.map((b) => el('option', { textContent: b, value: b })), el('option', { value: '', textContent: 'Branch baru…' }));
+  $('branch').value = st.branch;
+  const mine = S.accounts.some((a) => a.username === st.account);
+  if (!D[cur] || Date.now() - D[cur].time > 60_000 || (D[cur].current && !st.branch.startsWith('(') && D[cur].current !== st.branch)) loadDeploy(cur);
+  $('accountBox').hidden = !st.target || st.ssh;
+  $('accountAv').replaceChildren(avatar(st.account));
+  $('account').replaceChildren(...(mine ? [] : [el('option', { value: '', textContent: st.account || 'Pilih akun' })]), ...S.accounts.map((a) => el('option', { value: a.username, textContent: a.username })));
+  $('account').value = mine ? st.account : '';
+  $('web').hidden = !st.target;
+  $('sshNote').hidden = !st.ssh; $('mergeNote').hidden = !st.merging;
+  drawSync(); drawDeploy();
+  $('undoRow').hidden = tab !== 'changes' || !st.undo;
+  if (st.undo) { $('undoText').textContent = 'Commit terakhir: ' + st.undo.title; $('undoText').title = st.undo.title; }
+  $('nChanges').textContent = st.files.length; $('nChanges').hidden = !st.files.length;
+  $('tabChanges').setAttribute('aria-selected', tab === 'changes'); $('tabLog').setAttribute('aria-selected', tab === 'log');
+  $('commitForm').hidden = tab !== 'changes' || (!st.files.length && !st.merging); $('allRow').hidden = tab !== 'changes' || !st.files.length;
+  const by = st.account || S.default;
+  $('who').hidden = !by;
+  $('who').replaceChildren(avatar(by), el('small', { className: 'cut', textContent: 'Commit sebagai ' + by }));
+  if (tab === 'changes') drawFiles();
+  lock();
+}
+function drawSync() {
+  const [label, ic, name] = !st.remote ? ['Publikasikan', 'cloud', null] : st.behind ? ['Pull ' + st.behind + ' commit', 'down', 'repoPull']
+    : st.ahead || !st.upstream ? [st.ahead ? 'Push ' + st.ahead + ' commit' : 'Push', 'up', 'repoPush'] : ['Cek pembaruan', 'sync-i', 'repoFetch'];
+  syncAct = name;
+  $('sync').className = name === 'repoFetch' ? '' : 'go';
+  $('sync').removeAttribute('style');
+  if (name !== 'repoFetch' && color(st.account)) $('sync').style.setProperty('--c', color(st.account));
+  $('sync').replaceChildren(icon(ic), label);
+}
+const MARK = { ubah: '~', baru: '+', hapus: '−', konflik: '!' }, NAME = { ubah: 'Diubah', baru: 'Baru', hapus: 'Dihapus', konflik: 'Konflik' };
+function drawFiles() {
+  $('files').replaceChildren(...st.files.map((f) => {
+    const cut = f.path.lastIndexOf('/') + 1;
+    const box = el('input', { type: 'checkbox', checked: !off.has(f.path), ariaLabel: 'Ikutkan ' + f.path, onchange: () => { box.checked ? off.delete(f.path) : off.add(f.path); counts(); } });
+    const row = el('div', { className: 'file' }, box, el('button', { title: f.path, onclick: () => { openFile = f.path; markFile(); loadDiff().catch(oops); } },
+      el('span', { className: 'cut' }, f.path.slice(cut) + ' ', el('small', { textContent: f.path.slice(0, cut) })), el('i', { className: 'tag ' + f.kind, style: 'font-style:normal', title: NAME[f.kind], ariaLabel: NAME[f.kind], textContent: MARK[f.kind] })));
+    row.dataset.path = f.path;
+    row.oncontextmenu = (e) => {
+      e.preventDefault();
+      openFile = f.path; markFile(); loadDiff().catch(oops);
+      const at = row.getBoundingClientRect(), key = !e.clientX && !e.clientY, m = $('fileMenu');
+      m.showPopover();
+      m.style.left = Math.min(key ? at.left + 40 : e.clientX, innerWidth - m.offsetWidth - 8) + 'px';
+      m.style.top = Math.min(key ? at.bottom : e.clientY, innerHeight - m.offsetHeight - 8) + 'px';
+      $('dropOne').onclick = () => { m.hidePopover(); discard([f.path]); };
+    };
+    return row;
+  }));
+  markFile(); counts();
+}
+async function discard(files) {
+  const path = cur, one = files.length === 1;
+  if (!files.length || !await ask({ title: one ? 'Buang perubahan ' + files[0].split('/').pop() + '?' : 'Buang perubahan ' + files.length + ' file?',
+    text: 'File kembali ke versi commit terakhir. Isi yang sekarang dipindah ke Recycle Bin.', yes: 'Buang perubahan', danger: true })) return;
+  job(() => call('repoDiscard', { path, files }), 'Perubahan dibuang. Isi sebelumnya ada di Recycle Bin.');
+}
+$('dropAll').onclick = (e) => { e.preventDefault(); discard(chosen()); };
+function markFile() { for (const r of $('files').children) r.dataset.on = r.dataset.path === openFile; }
+const chosen = () => st ? st.files.filter((f) => !off.has(f.path)).map((f) => f.path) : [];
+function counts() {
+  if (!st) return;
+  const n = chosen().length;
+  $('all').checked = n === st.files.length; $('all').indeterminate = n > 0 && n < st.files.length;
+  $('allText').textContent = n + ' dari ' + st.files.length + ' file dipilih';
+  $('commit').textContent = n ? 'Commit ' + n + ' file' : st.merging ? 'Selesaikan merge' : 'Pilih file dulu';
+  $('dropAll').disabled = working || !n || st.merging; $('dropOne').disabled = working || st.merging;
+  $('commit').disabled = working || (!n && !st.merging) || !$('message').value.trim();
+}
+function clean() {
+  const go = st.ahead || (st.remote && !st.upstream);
+  $('clean').replaceChildren(icon('check'), el('h2', { textContent: 'Tidak ada perubahan' }),
+    el('p', { className: 'dim', textContent: st.unborn ? 'Folder ini masih kosong. Tambahkan file, lalu commit.' : !st.remote ? 'Repo ini baru ada di laptop. Publikasikan supaya tersimpan di GitHub.' : go ? 'Commit Anda belum terkirim. Klik Push di kanan atas.' : 'Semua sudah tersimpan. Ubah file di editor, nanti muncul di sini.' }),
+    el('div', { className: 'acts' }, el('button', { textContent: 'Buka folder', onclick: () => $('reveal').click() })));
+}
+function pane(empty) { $('clean').hidden = !empty; $('diff').hidden = $('path').hidden = empty; }
+function drawDiff(d, title, many) {
+  $('path').textContent = title;
+  const out = d.note ? [el('div', { className: 'hunk', textContent: d.note })] : [];
+  let a = 0, b = 0, body = false;
+  for (const l of d.diff.split('\n')) {
+    if (l.startsWith('diff --git ')) { body = false; if (many) out.push(el('div', { className: 'fname', textContent: l.replace(/^diff --git .* "?b\/(.*?)"?$/, '$1') })); continue; }
+    const h = l.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)/);
+    if (h) { a = +h[1]; b = +h[2]; body = true; out.push(el('div', { className: 'hunk', textContent: 'Baris ' + (b || a) + (h[3] ? '  ' + h[3].trim() : '') })); continue; }
+    if (!body) { if (/^Binary files/.test(l)) out.push(el('div', { className: 'hunk', textContent: 'File biner' })); continue; }
+    const c = l[0];
+    if (c === '\\' || (!c && !many)) continue;
+    out.push(el('div', { className: 'l ' + (c === '+' ? 'add' : c === '-' ? 'del' : '') }, el('i', { textContent: c === '+' ? '' : a++ }), el('i', { textContent: c === '-' ? '' : b++ }), el('b', { textContent: c === '-' ? '−' : c || '' }), el('span', { textContent: l.slice(1) })));
+  }
+  if (!out.length) out.push(el('div', { className: 'hunk', textContent: 'Tidak ada isi untuk ditampilkan.' }));
+  $('diff').replaceChildren(el('div', { className: 'lines' }, ...out));
+}
+async function loadDiff() {
+  if (!openFile) { shown = null; clean(); pane(true); return; }
+  const key = cur + '\0' + openFile, d = await call('repoDiff', { path: cur, file: openFile });
+  if (key !== cur + '\0' + openFile || tab !== 'changes') return;
+  pane(false);
+  const text = key + d.diff + d.note;
+  if (text === shown) return;
+  const same = shown?.startsWith(key);
+  shown = text;
+  drawDiff(d, openFile);
+  if (!same) $('diff').scrollTo(0, 0);
+}
+function ago(date) {
+  const s = (Date.now() - new Date(date)) / 1000, f = new Intl.RelativeTimeFormat('id', { numeric: 'auto' });
+  return s < 60 ? 'baru saja' : s < 3600 ? f.format(-Math.floor(s / 60), 'minute') : s < 86400 ? f.format(-Math.floor(s / 3600), 'hour') : s < 2592000 ? f.format(-Math.floor(s / 86400), 'day') : new Date(date).toLocaleDateString('id-ID', { dateStyle: 'medium' });
+}
+async function loadLog() {
+  const path = cur, { commits } = await call('repoLog', { path });
+  if (path !== cur || tab !== 'log') return;
+  if (!commits.some((c) => c.hash === openHash)) openHash = commits[0]?.hash ?? null;
+  $('files').replaceChildren(...commits.map((c) => {
+    const b = el('button', { className: 'commit', onclick: () => { openHash = c.hash; for (const x of $('files').children) x.setAttribute('aria-current', x === b); loadCommit(c).catch(oops); } },
+      el('span', { className: 'cut', textContent: c.subject }), el('small', { className: 'cut', textContent: c.name + ', ' + ago(c.date), title: c.email + '\n' + new Date(c.date).toLocaleString('id-ID') }));
+    b.setAttribute('aria-current', c.hash === openHash);
+    return b;
+  }));
+  if (!commits.length) { clean(); pane(true); return; }
+  await loadCommit(commits.find((c) => c.hash === openHash));
+}
+async function loadCommit(c) {
+  const path = cur, d = await call('repoShow', { path, hash: c.hash });
+  if (path !== cur || tab !== 'log' || openHash !== c.hash) return;
+  shown = null; pane(false); drawDiff(d, c.subject, true); $('diff').scrollTo(0, 0);
+}
+function lock() {
+  for (const id of ['branch', 'account', 'forget', 'toHttps', 'abort', 'openLocal', 'undo']) $(id).disabled = working;
+  $('sync').disabled = working || !!st && (st.ssh || (st.merging && st.remote));
+  counts();
+}
+/** Satu pekerjaan pada satu waktu; status selalu dimuat ulang, juga setelah gagal. */
+async function job(fn, ok = '') {
+  if (working) return;
+  working = true; lock(); say('');
+  let err;
+  try { const r = await fn(); if (typeof r === 'string') ok = r; } catch (e) { err = e; }
+  try { await loadRepos(); if (cur) { st = null; await loadStatus(); } } catch (e) { err ||= e; }
+  working = false; lock();
+  say(err ? err.message : ok, !!err);
+}
+$('sync').onclick = () => {
+  if (!st.remote) return openPub();
+  const name = syncAct, path = cur, who = st.account, head = st.head, branch = st.branch;
+  $('sync').replaceChildren(icon('sync-i', 'spin'), { repoPush: 'Mengirim…', repoPull: 'Mengambil…', repoFetch: 'Mengecek…' }[name]);
+  job(async () => {
+    await call(name, { path });
+    if (name === 'repoPush') {
+      if (D[path] && runsOf(path).length) D[path].watch = Date.now() + 60_000; // workflow baru muncul beberapa detik setelah push
+      if (D[path]?.branch === branch) { D[path].until = Date.now() + 180_000; D[path].expect = head; }
+      loadDeploy(path, true);
+    }
+    if (name === 'repoFetch') { const n = (await call('repoStatus', { path })).behind; return n ? n + ' commit baru di GitHub. Klik Pull untuk mengambilnya.' : 'Sudah versi terbaru.'; }
+  }, { repoPush: 'Push berhasil' + (who ? ' sebagai ' + who : '') + '.', repoPull: 'Pull selesai.' }[name]);
+};
+$('undo').onclick = () => {
+  const path = cur, hash = st.undo.hash;
+  job(async () => {
+    const { message } = await call('repoUndo', { path, hash });
+    if (!$('message').value.trim()) $('message').value = message;
+  }, 'Commit dibatalkan. Perubahannya masih ada, tinggal di-commit lagi.');
+};
+$('message').oninput = counts;
+$('message').onkeydown = (e) => { if (e.key === 'Enter' && e.ctrlKey && !$('commit').disabled) $('commitForm').requestSubmit(); };
+$('all').onchange = () => { off.clear(); if (!$('all').checked) st.files.forEach((f) => off.add(f.path)); drawFiles(); };
+$('commitForm').onsubmit = (e) => {
+  e.preventDefault();
+  const path = cur, files = chosen(), message = $('message').value;
+  job(async () => { await call('repoCommit', { path, files, message }); $('message').value = ''; drafts[path] = ''; }, 'Commit tersimpan di laptop. Klik Push untuk mengirimnya.');
+};
+$('branch').onchange = async () => {
+  const path = cur, create = !$('branch').value, name = $('branch').value || await ask({ title: 'Branch baru', yes: 'Buat branch', input: 'misalnya perbaikan-login' });
+  if (!name) { $('branch').value = st.branch; return; }
+  job(() => call('repoBranch', { path, name, create }), 'Sekarang di branch ' + name + '.');
+};
+$('account').onchange = () => { const path = cur, username = $('account').value; if (username) job(() => call('repoAccount', { path, username }), 'Repo ini sekarang memakai ' + username + '.'); };
+$('toHttps').onclick = () => { const path = cur; job(() => call('repoHttps', { path }), 'Repo sekarang memakai HTTPS.'); };
+$('abort').onclick = async () => { const path = cur; if (await ask({ title: 'Batalkan merge?', text: 'Perbaikan konflik yang belum di-commit akan hilang.', yes: 'Batalkan merge', danger: true })) job(() => call('repoAbortMerge', { path }), 'Merge dibatalkan.'); };
+$('reveal').onclick = () => { $('repoMenu').hidePopover(); call('repoReveal', { path: cur }).catch(oops); };
+$('web').onclick = () => { $('repoMenu').hidePopover(); call('repoWeb', { path: cur }).catch(oops); };
+$('forget').onclick = async () => { $('repoMenu').hidePopover(); const path = cur; if (await ask({ title: 'Lepas repo ini?', text: 'Hanya hilang dari daftar 9git. Folder dan isinya tidak dihapus.', yes: 'Lepas' })) job(() => call('repoForget', { path }), 'Repo dilepas dari daftar.'); };
+function setTab(t) { if (!st) return; tab = t; shown = null; $('files').replaceChildren(); if (t === 'changes') openFile ??= st.files[0]?.path ?? null; drawRepo(); (t === 'log' ? loadLog() : loadDiff()).catch(oops); }
+$('tabChanges').onclick = () => setTab('changes'); $('tabLog').onclick = () => setTab('log');
+
+// ---------- clone dan publikasi ----------
+let cloneRepos = [], cloning = false;
+const cf = $('cloneForm').elements;
+function drawClone() {
+  const v = cf.url.value.trim(), q = v.toLowerCase();
+  const exact = cloneRepos.some((r) => r.name === v);
+  const hit = cloneRepos.filter((r) => exact || q.includes('://') || r.name.toLowerCase().includes(q)).slice(0, 200);
+  $('cloneList').replaceChildren(...hit.map((r) => {
+    const b = el('button', { type: 'button', onclick: () => { cf.url.value = r.name; for (const x of $('cloneList').children) x.setAttribute('aria-pressed', x === b); } }, ...(cf.username.value ? [] : [avatar(r.user)]), el('span', { className: 'grow cut', style: 'text-align:left', textContent: r.name, title: 'Lewat akun ' + r.user }), el('small', { textContent: r.private ? 'Private' : 'Publik' }));
+    b.setAttribute('aria-pressed', r.name === v);
+    return b;
+  }));
+  if (!hit.length) $('cloneList').append(el('p', { className: 'dim', textContent: cloneRepos.length ? 'Tidak ada di 100 repo terbaru tiap akun. Tempel URL-nya untuk clone langsung.' : 'Belum ada repo.' }));
+}
+let cloneSeq = 0;
+/** Bila beberapa akun bisa membuka repo yang sama: aturan yang ada, pemiliknya, yang boleh push, lalu default. */
+function better(a, b) {
+  const rule = (r) => S.routes.find((x) => !x.auto && x.target.toLowerCase() === r.name.toLowerCase())?.username === r.user;
+  const score = (r) => (rule(r) ? 8 : 0) + (r.name.split('/')[0].toLowerCase() === r.user.toLowerCase() ? 4 : 0) + (r.push ? 2 : 0) + (r.user === S.default ? 1 : 0);
+  return score(b) > score(a) ? b : a;
+}
+async function loadClone() {
+  const n = ++cloneSeq, users = cf.username.value ? [cf.username.value] : S.accounts.map((a) => a.username);
+  const found = new Map(), failed = [];
+  let left = users.length;
+  cloneRepos = []; $('cloneErr').hidden = true;
+  $('cloneList').replaceChildren(el('p', { className: 'dim', textContent: 'Memuat repo…' }));
+  await Promise.all(users.map(async (user) => {
+    let list = [];
+    try { list = (await call('remoteList', { username: user })).repos; } catch (e) { failed.push(user + ': ' + e.message); }
+    if (n !== cloneSeq) return;
+    for (const r of list) { const item = { ...r, user }, old = found.get(r.name); found.set(r.name, old ? better(old, item) : item); }
+    left--;
+    cloneRepos = [...found.values()];
+    if (users.length > 1) cloneRepos.sort((a, b) => a.name.localeCompare(b.name));
+    if (cloneRepos.length || !left) drawClone();
+    if (!left && !cloneRepos.length && failed.length) $('cloneList').replaceChildren();
+    if (failed.length) fail('cloneErr', new Error(failed.join('\n')));
+  }));
+}
+/** Akun untuk clone. Pada "Semua akun": dari daftar, atau dari aturan bila URL ditempel. */
+async function cloneUser(url) {
+  if (cf.username.value) return cf.username.value;
+  const name = url.trim().replace(/^.*github\.com[/:]/i, '').replace(/\/+$/, '').replace(/\.git$/i, '');
+  const hit = cloneRepos.find((r) => r.name.toLowerCase() === name.toLowerCase());
+  const user = hit?.user || (await call('which', { url: name })).username;
+  if (!user) throw new Error('Pilih dulu akun yang punya akses ke repo ini di kolom Akun.');
+  return user;
+}
+async function openClone() {
+  if (!S.accounts.length) return openAdd();
+  fillAccounts(cf.username); cf.url.value = '';
+  if (S.accounts.length > 1) { cf.username.prepend(el('option', { value: '', textContent: 'Semua akun' })); cf.username.value = ''; }
+  $('cloneDlg').showModal(); loadClone();
+  try { $('cloneDir').textContent = (await call('cloneDir')).dir; } catch (e) { fail('cloneErr', e); }
+}
+cf.username.onchange = loadClone;
+cf.url.oninput = () => { if (cloneRepos.length) drawClone(); };
+$('cloneChange').onclick = async () => { try { $('cloneDir').textContent = (await call('clonePick')).dir; } catch (e) { fail('cloneErr', e); } };
+$('cloneCancel').onclick = () => $('cloneDlg').close();
+$('cloneDlg').oncancel = (e) => { if (cloning) e.preventDefault(); };
+$('cloneForm').onsubmit = async (e) => {
+  e.preventDefault();
+  cloning = $('cloneGo').disabled = $('cloneCancel').disabled = true; $('cloneGo').replaceChildren(icon('sync-i', 'spin'), 'Mengunduh…'); $('cloneErr').hidden = true;
+  try {
+    const r = await call('clone', { url: cf.url.value, username: await cloneUser(cf.url.value) });
+    $('cloneDlg').close(); reset(r.path); await loadRepos(); await loadStatus(); show('repo'); say('Clone selesai.');
+  } catch (err) { fail('cloneErr', err); }
+  cloning = $('cloneGo').disabled = $('cloneCancel').disabled = false; $('cloneGo').textContent = 'Clone';
+};
+function openPub() {
+  if (!S.accounts.length) return openAdd();
+  const f = $('pubForm').elements;
+  fillAccounts(f.username); f.repo.value = st.name.replace(/[^A-Za-z0-9._-]+/g, '-'); $('pubErr').hidden = true;
+  $('pubDlg').showModal();
+}
+$('pubCancel').onclick = () => $('pubDlg').close();
+$('pubForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  $('pubGo').disabled = true; $('pubErr').hidden = true;
+  try {
+    await call('repoPublish', { path: cur, name: f.repo.value, username: f.username.value, private: f.priv.checked });
+    $('pubDlg').close(); say('Repo dibuat dan sudah di-push.');
+  } catch (err) { fail('pubErr', err); }
+  $('pubGo').disabled = false;
+  await loadRepos().then(loadStatus).catch(() => {});
+};
+
+const poll = () => { if (cur && st && !working && !document.hidden && !$('repo').hidden && !document.querySelector(':open:is(select)')) loadStatus().catch(() => {}); };
+setInterval(poll, 4000);
+setInterval(() => { if (!document.hidden) loadBadges(); }, 30_000);
+addEventListener('focus', () => { poll(); loadBadges(); });
+new EventSource('/alive');
+const VERSION = 7;
+fetch('/ping').then((r) => r.json()).then(({ version }) => {
+  if (version === VERSION) return refresh();
+  $('side').hidden = true; document.body.style.gridTemplateColumns = '1fr';
+  $('welcome').hidden = false;
+  $('welcome').replaceChildren(icon('alert'), el('h2', { textContent: '9git versi lama masih berjalan' }),
+    el('p', { className: 'dim', textContent: 'Tutup jendela ini dan terminal tempat 9git dijalankan, lalu buka 9git lagi.' }));
+}).catch(oops);
+</script>
+</body>
+</html>
