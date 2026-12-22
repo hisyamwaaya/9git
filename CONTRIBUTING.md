@@ -39,6 +39,7 @@ Akun yang sudah login di Git Credential Manager tetap terlihat, karena GCM dipak
 | `src/core.js` | Akun, aturan, dan config Git yang dihasilkan |
 | `src/repos.js` | Operasi repo: status, commit, push, clone |
 | `src/deploy.js` | Deteksi deploy dan GitHub Actions |
+| `src/pulls.js` | Pull request lewat API GitHub |
 | `src/desktop.js` | Bagian Windows: jendela, pemilih folder, Recycle Bin, ikon |
 | `src/dashboard.html` | Seluruh tampilan |
 

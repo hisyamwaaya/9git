@@ -5,7 +5,7 @@ import * as repos from './repos.js';
 import * as desktop from './desktop.js';
 
 const PAGE = new URL('./dashboard.html', import.meta.url);
-export const VERSION = 9; // naikkan bila API berubah, samakan dengan dashboard.html
+export const VERSION = 10; // naikkan bila API berubah, samakan dengan dashboard.html
 let pendingLogin = null;
 let running = 0;
 

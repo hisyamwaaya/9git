@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import * as core from './core.js';
 import { deployOf, knownUrl, setSite } from './deploy.js';
+import * as pulls from './pulls.js';
 import { openFolder, openWeb, pickFolder, recycle } from './desktop.js';
 
 const { UserError } = core;
@@ -194,6 +195,20 @@ async function deployTarget(p) {
   return { dir, target, account };
 }
 
+/** Repo untuk API GitHub, atau penjelasan kenapa belum bisa. */
+async function onGitHub(p) {
+  const t = await deployTarget(p);
+  if (!t.target) throw new UserError('Publikasikan repo ini ke GitHub dulu.');
+  if (!t.account) throw new UserError('Pilih akun untuk repo ini dulu di bagian atas.');
+  return t;
+}
+/** Branch salinan pull request orang lain: nomornya, dan commit yang terakhir diambil. */
+async function prOf(dir, branch) {
+  const [number, sha] = (await git(dir, ['config', '--local', '--get', `branch.${branch}.ninegitpr`])).out.split(' ');
+  return sha ? { number: +number, sha } : null;
+}
+const TEMPLATES = ['.github', '', 'docs'].map((d) => path.join(d, 'pull_request_template.md'));
+
 /** Folder umum yang tidak boleh dijadikan repo, karena seluruh isinya akan ikut terbaca. */
 function tooBroad(dir) {
   const home = os.homedir(), inside = path.relative(dir, home);
@@ -295,7 +310,8 @@ export const actions = {
     const [i, s, m, refs, last, saved] = await Promise.all([info(dir), status(dir), merging(dir),
       must(dir, ['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes/origin']), undoable(dir), stashes(dir)]);
     const names = refs.split(/\r?\n/).map((r) => r.replace(/^refs\/(heads|remotes\/origin)\//, '')).filter((n) => n && n !== 'HEAD');
-    return { ...i, ...s, merging: m, stashes: saved.map(({ hash, at, branch }) => ({ hash, at, branch })), undo: m || !last ? null : { hash: last.hash, title: last.message.split('\n')[0] }, branches: [...new Set([s.branch, ...names])] };
+    const [main, pr] = await Promise.all([mainBranch(dir), prOf(dir, s.branch)]);
+    return { ...i, ...s, main, pr: pr?.number ?? null, merging: m, stashes: saved.map(({ hash, at, branch }) => ({ hash, at, branch })), undo: m || !last ? null : { hash: last.hash, title: last.message.split('\n')[0] }, branches: [...new Set([s.branch, ...names])] };
   },
 
   async repoDiff({ path: p, file }) {
@@ -388,7 +404,7 @@ export const actions = {
       for (let dir; (dir = queue.shift());) {
         try {
           const s = await status(dir, 'normal');
-          const unsent = !s.upstream && !s.unborn && !!(await remoteUrl(dir));
+          const unsent = !s.upstream && !s.unborn && !!(await remoteUrl(dir)) && !(await prOf(dir, s.branch));
           badges[dir] = { dirty: s.files.length > 0, ahead: s.ahead, behind: s.behind, unsent };
         } catch { /* folder hilang atau bukan repo lagi */ }
       }
@@ -402,6 +418,7 @@ export const actions = {
     const s = await status(dir);
     if (s.unborn) throw new UserError('Belum ada commit untuk di-push.');
     if (s.branch === '(detached)') throw new UserError('Pilih branch dulu sebelum push.');
+    if (await prOf(dir, s.branch)) throw new UserError('Branch ini salinan pull request orang lain. Buat branch baru dari sini kalau mau mengirim perubahan sendiri.');
     return s.upstream ? ['push'] : ['push', '-u', 'origin', 'HEAD'];
   }),
   async repoAbortMerge({ path: p }) { await must(known(p), ['merge', '--abort']); },
@@ -454,6 +471,7 @@ export const actions = {
     const published = !(await git(dir, ['rev-parse', '-q', '--verify', name + '@{upstream}'])).code;
     await must(dir, ['branch', '-m', name, to]);
     if ((await git(dir, ['config', '--get', `branch.${to}.merge`])).out) await must(dir, ['branch', '--unset-upstream', to]);
+    if (await prOf(dir, to)) await must(dir, ['config', '--local', '--unset', `branch.${to}.ninegitpr`]);
     return { published };
   },
   /** Berapa commit yang hanya ada di branch ini, sehingga hilang bila branch dihapus. */
@@ -530,7 +548,8 @@ export const actions = {
     if ((await status(dir)).unborn) throw new UserError('Buat commit pertama dulu, baru publikasikan.');
     name = String(name ?? '').trim();
     if (!/^[A-Za-z0-9._-]{1,100}$/.test(name)) throw new UserError('Nama repo hanya boleh huruf, angka, titik, strip, dan garis bawah.');
-    const made = await core.api('/user/repos', await core.tokenOf(username), { name, private: priv !== false });
+    const made = await core.api('/user/repos', await core.tokenOf(username), { name, private: priv !== false })
+      .catch((e) => { throw e.status === 422 ? new UserError('GitHub menolak: nama repo sudah dipakai atau tidak valid.') : e; });
     await must(dir, ['remote', 'add', 'origin', `https://github.com/${made.full_name}.git`]);
     await route(made.full_name, username);
     await actions.repoPush({ path: dir });
@@ -558,6 +577,76 @@ export const actions = {
     if (r.code) throw new UserError(explain(r, username));
     await route(target, username);
     return remember(dir);
+  },
+
+  pullList: async ({ path: p }) => pulls.list(await onGitHub(p)),
+  pullInfo: async ({ path: p, number }) => pulls.detail(await onGitHub(p), number),
+  pullDiff: async ({ path: p, number }) => pulls.diff(await onGitHub(p), number),
+  async pullOpen({ path: p, number }) {
+    const { home } = await pulls.open(await onGitHub(p));
+    openWeb(`https://github.com/${home.base}/pull/${pulls.checkNumber(number)}`);
+  },
+  /** Isian awal untuk pull request baru dari branch sekarang. */
+  async pullPrep({ path: p }) {
+    const t = await onGitHub(p), { dir } = t;
+    const [b, s] = await Promise.all([pulls.branches(t), status(dir)]);
+    const from = 'refs/remotes/origin/' + b.main;
+    const log = await exists(dir, from) ? (await git(dir, ['log', '-2', '--format=%s%x1f%b%x1e', from + '..HEAD'])).out.split('\x1e').map((x) => x.trim()).filter(Boolean) : [];
+    const [title, body] = log.length === 1 ? log[0].split('\x1f') : [s.branch.split('/').pop().replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase()), ''];
+    const file = TEMPLATES.map((f) => path.join(dir, f)).find((f) => fs.statSync(f, { throwIfNoEntry: false })?.isFile());
+    const template = file ? fs.readFileSync(file, 'utf8').slice(0, 20_000) : '';
+    return { ...b, title, body: [body?.trim(), template.trim()].filter(Boolean).join('\n\n') };
+  },
+  async pullCreate({ path: p, title, body, base, draft, branch }) {
+    const t = await onGitHub(p), { dir } = t;
+    title = String(title ?? '').trim();
+    if (!title) throw new UserError('Isi judulnya dulu.');
+    base = await branchName(dir, base);
+    const s = await status(dir);
+    if (s.unborn || s.branch === '(detached)') throw new UserError('Pilih branch yang sudah punya commit dulu.');
+    if (s.branch !== branch) throw new UserError('Branch yang dibuka sudah berganti. Cek lagi, lalu ulangi.');
+    if (s.behind) throw new UserError('Ada commit baru di GitHub untuk branch ini. Klik Pull dulu.');
+    if (s.branch === base && !(await pulls.open(t)).home.fork) throw new UserError('Pull request harus dari branch yang berbeda dengan tujuannya.');
+    if (s.ahead || !s.upstream) await actions.repoPush({ path: dir });
+    const head = (await must(dir, ['config', '--get', `branch.${s.branch}.merge`])).replace(/^refs\/heads\//, '');
+    return pulls.create(t, { title, body: String(body ?? ''), base, draft: draft === true, head });
+  },
+  async pullMerge({ path: p, number, sha, method }) {
+    await pulls.merge(await onGitHub(p), { number, sha: String(sha ?? ''), method });
+    // Sudah tergabung di GitHub; gagal mengambil kabar terbaru tidak mengubah itu.
+    await actions.repoFetch({ path: p }).catch(() => {});
+  },
+  /** Buka isi pull request di laptop. Dari luar repo ini, isinya disalin ke branch pr-<nomor>. */
+  async pullCheckout({ path: p, number, stash }) {
+    const t = await onGitHub(p), { dir } = t, { gh, home } = await pulls.open(t);
+    await notMerging(dir);
+    const pr = await gh(`/repos/${home.base}/pulls/${pulls.checkNumber(number)}`);
+    if (pr.state === 'open' && pr.head.repo?.full_name === home.own) {
+      await actions.repoFetch({ path: dir });
+      await actions.repoBranch({ path: dir, name: pr.head.ref, stash });
+      return { branch: pr.head.ref };
+    }
+    const name = 'pr-' + number, https = `https://github.com/${home.base}.git`;
+    const r = await git(dir, [...asAccount(https, t.account), 'fetch', '--no-tags', https, `refs/pull/${number}/head`]);
+    if (r.code) throw new UserError(explain(r, t.account));
+    const sha = await must(dir, ['rev-parse', 'FETCH_HEAD']);
+    const mark = () => must(dir, ['config', '--local', `branch.${name}.ninegitpr`, `${number} ${sha}`]);
+    if (await exists(dir, 'refs/heads/' + name)) {
+      const last = await prOf(dir, name), tip = await must(dir, ['rev-parse', 'refs/heads/' + name]);
+      if (!last) throw new UserError(`Nama branch ${name} sudah dipakai. Ganti dulu namanya lewat Kelola branch.`);
+      // Kontributor bisa menulis ulang commit-nya, jadi branch digeser, bukan di-merge. Commit buatan sendiri tidak boleh ikut hilang.
+      if (tip !== last.sha && tip !== sha) throw new UserError(`Branch ${name} berisi commit Anda sendiri, jadi tidak diperbarui. Ganti dulu namanya lewat Kelola branch.`);
+      if (name === await currentBranch(dir)) {
+        const moved = await git(dir, ['reset', '--keep', sha]);
+        if (moved.code) throw new UserError('Perubahan yang belum di-commit akan tertimpa. Commit atau simpan dulu, lalu coba lagi.');
+        await mark();
+        return { branch: name };
+      }
+      await must(dir, ['branch', '-f', name, sha]);
+    } else await must(dir, ['branch', '--no-track', name, sha]);
+    await mark();
+    await actions.repoBranch({ path: dir, name, stash });
+    return { branch: name };
   },
 
   repoReveal: ({ path: p }) => openFolder(known(p)),

@@ -16,7 +16,7 @@ const PROVIDERS = [
   { name: 'Heroku', hosts: ['herokuapp.com', 'heroku.com'], match: /heroku/i, files: [] },
 ];
 
-const safeUrl = (u) => { try { return new URL(u).protocol === 'https:' ? new URL(u).href : null; } catch { return null; } };
+export const safeUrl = (u) => { try { return new URL(u).protocol === 'https:' ? new URL(u).href : null; } catch { return null; } };
 export function providerOfUrl(u) {
   if (!safeUrl(u)) return null;
   const host = new URL(u).hostname;
@@ -26,8 +26,8 @@ const providerOf = (text, ...urls) => PROVIDERS.find((p) => p.match.test(text ||
 /** Dasbor layanan bukan alamat situs. */
 const siteUrl = (u) => (safeUrl(u) && !/(^|\.)(vercel|netlify|render|railway|heroku|cloudflare|github)\.com$|(^|\.)fly\.io$/.test(new URL(u).hostname) ? safeUrl(u) : null);
 
-const STATE = { success: 'ok', neutral: 'ok', skipped: 'ok', pending: 'jalan', queued: 'jalan', in_progress: 'jalan', waiting: 'jalan', failure: 'gagal', error: 'gagal', timed_out: 'gagal', cancelled: 'gagal', action_required: 'gagal', inactive: 'mati' };
-const worst = (list) => ['gagal', 'jalan', 'ok'].find((s) => list.includes(s)) ?? null;
+export const STATE = { success: 'ok', neutral: 'ok', skipped: 'ok', pending: 'jalan', queued: 'jalan', in_progress: 'jalan', waiting: 'jalan', failure: 'gagal', error: 'gagal', timed_out: 'gagal', cancelled: 'gagal', action_required: 'gagal', inactive: 'mati' };
+export const worst = (list) => ['gagal', 'jalan', 'ok'].find((s) => list.includes(s)) ?? null;
 
 /** Gabungkan semua petunjuk menjadi daftar tempat deploy. Fungsi murni supaya mudah diuji. */
 export function summarize({ sha = null, homepage, statuses = [], checks = [], deployments = [], runs = [], files = [], manual }) {
