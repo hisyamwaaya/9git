@@ -186,8 +186,15 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 dialog h2 { font-size: 17px; }
 dialog form { display: grid; gap: 14px; margin-top: 16px; }
 dialog p { overflow-wrap: anywhere; }
-dialog label:not(.check) { display: grid; gap: 5px; font-weight: 600; }
-dialog label input, dialog label select { font-weight: 400; }
+.opt { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.opt:has(:checked) { border-color: currentColor; }
+.opt input { grid-row: span 2; margin: 3px 0 0; }
+.opt small { font-weight: 400; }
+#gitOpts { display: grid; gap: 8px; }
+#gitWarn { display: flex; gap: 8px; margin: 10px 0 0; }
+#gitWarn .i { flex: none; margin-top: 2px; }
+dialog label:not(.check, .opt) { display: grid; gap: 5px; font-weight: 600; }
+dialog label:not(.opt) input, dialog label select { font-weight: 400; }
 .check { display: flex; align-items: center; gap: 9px; cursor: pointer; }
 #cloneList { height: 230px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
 #cloneList button { width: 100%; border: 0; background: none; justify-content: flex-start; padding: 0 9px; }
@@ -210,7 +217,7 @@ dialog label input, dialog label select { font-weight: 400; }
 @media (max-width: 660px) {
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: auto; }
   #side { border-right: 0; border-bottom: 1px solid var(--line); max-height: 220px; }
-  #bar { flex-wrap: wrap; padding-bottom: 8px; } .seg { flex: 1 1 45%; } #sync { flex: 1; margin-left: 12px; }
+  #bar { flex-wrap: wrap; padding-bottom: 8px; } .seg { flex: 1 1 45%; } #sync { flex: 1 0 auto; margin-left: 12px; }
   #work { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(260px, 1fr) minmax(200px, 1fr); } #left { border-right: 0; border-bottom: 1px solid var(--line); }
   .inline, .row { flex-wrap: wrap; }
 }
@@ -359,6 +366,19 @@ dialog label input, dialog label select { font-weight: 400; }
     <label class="check"><input type="checkbox" name="priv" checked>Private, hanya bisa dilihat yang diberi akses</label>
     <p id="pubErr" class="bad" role="alert" hidden></p>
     <div class="acts"><button type="button" id="pubCancel">Batal</button><button class="main" id="pubGo">Buat repo dan push</button></div>
+  </form>
+</dialog>
+
+<dialog id="gitDlg" aria-labelledby="gitT">
+  <h2 id="gitT">Folder ini belum memakai Git</h2>
+  <p id="gitWarn"><svg class="i"><use href="#i-alert"/></svg><span id="gitText" class="dim"></span></p>
+  <form id="gitForm">
+    <div id="gitOpts" role="radiogroup" aria-labelledby="gitT"></div>
+    <label class="check" data-for="init" id="gitIgnore"><input type="checkbox" name="ignore" checked>Buat .gitignore, supaya .env dan node_modules tidak ikut</label>
+    <label data-for="connect">Akun<select name="username"></select></label>
+    <label data-for="connect">Repo di GitHub<input name="url" autocomplete="off" spellcheck="false" placeholder="nama/repo, atau tempel URL"></label>
+    <p id="gitErr" class="bad" role="alert" hidden></p>
+    <div class="acts"><button type="button" id="gitOther"></button><button type="button" id="gitCancel">Batal</button><button class="main" id="gitGo"></button></div>
   </form>
 </dialog>
 
@@ -532,7 +552,7 @@ async function loadRepos() {
 function drawRepos() {
   $('find').hidden = R.length < 8;
   const q = $('find').hidden ? '' : $('find').value.trim().toLowerCase(), groups = new Map();
-  const key = (r) => r.missing ? 'Folder hilang' : r.account ? '@' + r.account : r.remote ? 'Akun belum dipilih' : 'Belum di GitHub';
+  const key = (r) => r.missing ? 'Folder hilang' : r.noGit ? 'Tidak memakai Git' : r.account ? '@' + r.account : r.remote ? 'Akun belum dipilih' : 'Belum di GitHub';
   for (const r of R) if ((r.target || r.name).toLowerCase().includes(q)) groups.set(key(r), [...(groups.get(key(r)) || []), r]);
   const out = [];
   for (const [k, list] of [...groups].sort(([a], [b]) => (b[0] === '@') - (a[0] === '@') || a.localeCompare(b))) {
@@ -664,21 +684,67 @@ async function pick(path) {
     if (await ask({ title: 'Folder tidak ditemukan', text: path + ' mungkin sudah dipindah atau dihapus.', yes: 'Lepas dari daftar' })) job(() => call('repoForget', { path }), 'Repo dilepas dari daftar.');
     return;
   }
+  if (R.find((x) => x.path === path)?.noGit) { try { openGit(await call('repoCheck', { path }), true); } catch (e) { oops(e); } return; }
   if (cur !== path) reset(path);
   try { await loadStatus(); if (cur === path) show('repo'); } catch (e) { oops(e); }
 }
 async function addLocal() {
+  let plain = null, added = false;
   await job(async () => {
-    let r = await call('repoPick');
-    if (!r.path) return;
-    if (r.needsInit) {
-      if (!await ask({ title: 'Jadikan repo baru?', text: r.path + ' belum memakai Git.', yes: 'Buat repo' })) return;
-      r = await call('repoInit', { path: r.path });
-    }
-    reset(r.path);
+    const r = await call('repoPick');
+    if (r.needsInit) plain = r;
+    else if (r.path) { reset(r.path); added = true; }
   });
-  if (cur && st) show('repo');
+  if (plain) openGit(plain);
+  else if (added && cur && st) show('repo');
 }
+// Folder tanpa Git: jelaskan, lalu biarkan pengguna memilih.
+const gf = $('gitForm').elements;
+let plainDir = null, gitBusy = false;
+function openGit(info, listed) {
+  plainDir = info;
+  const n = info.inside.length, opts = [];
+  if (n) opts.push(['add', n > 1 ? 'Tambahkan ' + n + ' repo di dalamnya' : 'Tambahkan repo di dalamnya', info.inside.slice(0, 3).map((p) => p.split(/[\\/]/).pop()).join(', ') + (n > 3 ? ', dan lainnya' : '')]);
+  if (!info.tooBroad) {
+    opts.push(['init', 'Mulai repo baru', info.hasRepos ? 'Tidak disarankan, karena di dalamnya sudah ada repo lain.' : 'Untuk proyek yang belum pernah ada di GitHub.']);
+    opts.push(['connect', 'Sambungkan ke repo di GitHub', 'Untuk proyek yang sudah ada di sana, misalnya hasil download ZIP.']);
+  }
+  $('gitText').textContent = info.path + (info.tooBroad ? ' terlalu umum untuk dijadikan repo. ' + (n ? '' : info.hasRepos ? 'Repo di dalamnya sudah ada di daftar.' : 'Pilih folder proyeknya.') : ' belum bisa di-commit atau di-push. Mau diapakan?');
+  $('gitOpts').replaceChildren(...opts.map(([value, title, note], i) => el('label', { className: 'opt' }, el('input', { type: 'radio', name: 'how', value, checked: !i, onchange: drawGit }), el('span', { textContent: title }), el('small', { className: 'dim', textContent: note }))));
+  $('gitOther').textContent = listed ? 'Lepas dari daftar' : 'Pilih folder lain';
+  $('gitOther').onclick = () => { $('gitDlg').close(); listed ? job(() => call('repoForget', { path: info.path }), 'Repo dilepas dari daftar.') : addLocal(); };
+  if (S.accounts.length) fillAccounts(gf.username);
+  gf.url.value = ''; gf.ignore.checked = true;
+  drawGit(); $('gitDlg').showModal();
+}
+const gitHow = () => $('gitOpts').querySelector(':checked')?.value;
+function drawGit() {
+  const how = gitHow();
+  for (const n of $('gitForm').querySelectorAll('[data-for]')) n.hidden = n.dataset.for !== how;
+  if (!plainDir.noIgnore) $('gitIgnore').hidden = true;
+  gf.url.required = how === 'connect';
+  $('gitErr').hidden = true; $('gitGo').hidden = !how;
+  $('gitGo').textContent = { add: 'Tambahkan', init: 'Buat repo', connect: 'Sambungkan' }[how] || '';
+}
+$('gitCancel').onclick = () => $('gitDlg').close();
+$('gitDlg').oncancel = (e) => { if (gitBusy) e.preventDefault(); };
+$('gitForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const how = gitHow(), path = plainDir.path, lockAll = (on) => { gitBusy = on; for (const id of ['gitGo', 'gitCancel', 'gitOther']) $(id).disabled = on; };
+  if (!how || gitBusy) return;
+  if (how === 'connect' && !S.accounts.length) { $('gitDlg').close(); return openAdd(); }
+  lockAll(true); $('gitErr').hidden = true;
+  try {
+    if (how === 'add') await call('repoAdd', { paths: plainDir.inside });
+    else await call(how === 'init' ? 'repoInit' : 'repoConnect', { path, ignore: how === 'init' && plainDir.noIgnore && gf.ignore.checked, url: gf.url.value, username: gf.username.value });
+    $('gitDlg').close();
+    if (how !== 'add') reset(path);
+    await loadRepos();
+    if (how !== 'add') { await loadStatus(); show('repo'); }
+    say(how === 'add' ? plainDir.inside.length + ' repo ditambahkan.' : how === 'init' ? 'Repo dibuat. Buat commit pertama, lalu klik Publikasikan.' : 'Tersambung. File Anda tidak diubah; bedanya dengan GitHub tampil di Perubahan.');
+  } catch (err) { if ($('gitDlg').open) fail('gitErr', err); else oops(err); }
+  lockAll(false);
+};
 $('openLocal').onclick = () => { $('addMenu').hidePopover(); addLocal(); };
 $('openClone').onclick = () => { $('addMenu').hidePopover(); openClone(); };
 $('openSettings').onclick = () => show($('settings').hidden ? 'settings' : undefined);
@@ -976,7 +1042,7 @@ setInterval(poll, 4000);
 setInterval(() => { if (!document.hidden) loadBadges(); }, 30_000);
 addEventListener('focus', () => { poll(); loadBadges(); });
 new EventSource('/alive');
-const VERSION = 7;
+const VERSION = 8;
 fetch('/ping').then((r) => r.json()).then(({ version }) => {
   if (version === VERSION) return refresh();
   $('side').hidden = true; document.body.style.gridTemplateColumns = '1fr';

@@ -158,3 +158,50 @@ test('ikon Desktop', async () => {
   await createShortcut(tmp);
   assert.ok(fs.existsSync(path.join(tmp, '9git.lnk')));
 });
+
+test('folder tanpa Git', async () => {
+  core.save({ ...core.load(), accounts: [{ username: 'bob', name: 'Bob', email: 'bob@x.id' }] });
+  const root = path.join(tmp, 'polos'), dir = path.join(root, 'app'), zip = path.join(root, 'zip');
+  for (const d of [dir, zip, path.join(root, 'a/b/dalam'), path.join(root, 'node_modules/x/.git')]) fs.mkdirSync(d, { recursive: true });
+  await git(path.join(root, 'a/b/dalam'), 'init', '-q');
+  const plan = await a.repoCheck({ path: root });
+  assert.deepEqual(plan.inside, [path.join(root, 'a', 'b', 'dalam')]);
+  assert.ok(!plan.tooBroad && plan.noIgnore);
+  await a.repoAdd({ paths: plan.inside });
+  assert.deepEqual((await a.repoCheck({ path: root })).inside, []);
+  assert.throws(() => a.repoAdd({ paths: [dir] }), /tidak ditemukan/);
+
+  // folder umum ditolak
+  for (const d of [os.homedir(), path.dirname(os.homedir()), path.parse(tmp).root, path.join(os.homedir(), 'Downloads')]) {
+    if (fs.existsSync(d)) await assert.rejects(a.repoInit({ path: d }), /terlalu umum|sudah memakai/);
+  }
+
+  // repo baru: .gitignore dibuat, yang sudah ada tidak ditimpa
+  fs.writeFileSync(path.join(dir, '.env'), 'RAHASIA=1'); fs.writeFileSync(path.join(dir, 'x.js'), '1');
+  await a.repoInit({ path: dir, ignore: true });
+  assert.deepEqual((await a.repoStatus({ path: dir })).files.map((f) => f.path).sort(), ['.gitignore', 'x.js']);
+  await assert.rejects(a.repoInit({ path: dir }), /sudah memakai Git/);
+
+  // .git hilang: ditandai, dan Git tidak naik ke repo induk
+  await git(root, 'init', '-q');
+  fs.rmSync(path.join(dir, '.git'), { recursive: true, force: true });
+  assert.ok((await a.repoList()).repos.find((r) => r.path === dir).noGit);
+  await assert.rejects(a.repoStatus({ path: dir }), /tidak memakai Git/);
+  fs.writeFileSync(path.join(dir, '.gitignore'), 'punyaku');
+  await a.repoInit({ path: dir, ignore: true });
+  assert.equal(fs.readFileSync(path.join(dir, '.gitignore'), 'utf8'), 'punyaku');
+
+  // sambungkan ke repo yang sudah ada tanpa mengubah file
+  await git(tmp, 'init', '-q', '--bare', '-b', 'utama', path.join(hub, 'kantor/lama.git'));
+  const src = path.join(tmp, 'sumber');
+  await git(tmp, 'clone', '-q', 'https://github.com/kantor/lama.git', src);
+  fs.writeFileSync(path.join(src, 'sama.txt'), 's\n'); fs.writeFileSync(path.join(src, 'beda.txt'), 'asli\n');
+  await git(src, 'add', '-A'); await git(src, '-c', 'user.name=x', '-c', 'user.email=x@x.id', 'commit', '-qm', 'awal'); await git(src, 'push', '-q', 'origin', 'HEAD:utama');
+  fs.writeFileSync(path.join(zip, 'sama.txt'), 's\n'); fs.writeFileSync(path.join(zip, 'beda.txt'), 'punyaku\n');
+  await assert.rejects(a.repoConnect({ path: zip, url: 'kantor/tidak-ada', username: 'bob' }));
+  assert.ok(!fs.existsSync(path.join(zip, '.git')));
+  await a.repoConnect({ path: zip, url: 'https://github.com/kantor/lama', username: 'bob' });
+  const s = await a.repoStatus({ path: zip });
+  assert.deepEqual([s.branch, s.upstream, s.ahead, s.account, s.files.map((f) => f.path)], ['utama', true, 0, 'bob', ['beda.txt']]);
+  assert.equal(fs.readFileSync(path.join(zip, 'beda.txt'), 'utf8'), 'punyaku\n');
+});

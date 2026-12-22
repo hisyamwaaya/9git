@@ -21,8 +21,11 @@ function known(p) {
   const hit = core.load().repos.find((r) => samePath(r, String(p ?? '')));
   if (!hit) throw new UserError('Repo tidak ada di daftar.');
   if (!fs.existsSync(hit)) throw new UserError('Folder repo tidak ditemukan. Mungkin sudah dipindah atau dihapus.');
+  if (!hasGit(hit)) throw new UserError('Folder ini tidak memakai Git lagi. Klik namanya di daftar untuk memilih langkah berikutnya.');
   return hit;
 }
+/** Diperiksa langsung di foldernya, supaya repo di folder induk tidak ikut terpakai. */
+const hasGit = (dir) => fs.existsSync(path.join(dir, '.git'));
 function remember(dir) {
   const data = core.load();
   if (!data.repos.some((r) => samePath(r, dir))) data.repos.push(dir);
@@ -39,6 +42,7 @@ const isHttps = (url) => /^https:\/\/([^@/]+@)?github\.com\//i.test(url);
 async function info(dir) {
   const base = { path: dir, name: path.basename(dir), target: null, account: null, remote: false, ssh: false };
   if (!fs.existsSync(dir)) return { ...base, missing: true };
+  if (!hasGit(dir)) return { ...base, noGit: true };
   const url = await remoteUrl(dir);
   if (!url) return base;
   const github = isSsh(url) || isHttps(url);
@@ -126,6 +130,49 @@ async function deployTarget(p) {
   return { dir, target, account };
 }
 
+/** Folder umum yang tidak boleh dijadikan repo, karena seluruh isinya akan ikut terbaca. */
+function tooBroad(dir) {
+  const home = os.homedir(), inside = path.relative(dir, home);
+  return !inside || (!inside.startsWith('..') && !path.isAbsolute(inside))
+    || ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Music', 'Videos', 'OneDrive', 'AppData'].some((n) => samePath(dir, path.join(home, n)))
+    || [process.env.SystemRoot, process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramData].some((p) => p && samePath(dir, p))
+    || samePath(dir, path.parse(path.resolve(dir)).root);
+}
+/** Repo di dalam folder, melebar dulu. Dibatasi supaya folder besar tidak membuat 9git menunggu. */
+function reposInside(root) {
+  const found = [], end = Date.now() + 1500;
+  let level = [root];
+  for (let depth = 0; depth < 6 && level.length; depth++) {
+    const next = [];
+    for (const dir of level) {
+      if (Date.now() > end || found.length >= 100) return found;
+      let list;
+      try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+      if (dir !== root && list.some((e) => e.name === '.git')) { found.push(dir); continue; }
+      for (const e of list) if (e.isDirectory() && !/^(\.|\$|node_modules$|vendor$|AppData$)/i.test(e.name)) next.push(path.join(dir, e.name));
+    }
+    level = next;
+  }
+  return found;
+}
+function withoutGit(dir) {
+  const inside = reposInside(dir), listed = core.load().repos;
+  return { path: dir, needsInit: true, tooBroad: tooBroad(dir), noIgnore: !fs.existsSync(path.join(dir, '.gitignore')),
+    hasRepos: inside.length > 0, inside: inside.filter((d) => !listed.some((r) => samePath(r, d))) };
+}
+function folder(p) {
+  const dir = path.resolve(String(p ?? ''));
+  if (!p || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new UserError('Folder tidak ditemukan.');
+  return dir;
+}
+function newRepoDir(p) {
+  const dir = folder(p);
+  if (hasGit(dir)) throw new UserError('Folder ini sudah memakai Git.');
+  if (tooBroad(dir)) throw new UserError('Folder ini terlalu umum untuk dijadikan repo. Pilih folder proyeknya.');
+  return dir;
+}
+const IGNORE = '# Dibuat 9git: file yang tidak ikut di-commit\nnode_modules/\n.env\n.env.*\n!.env.example\n*.pem\n*.key\n*.log\n';
+
 export const actions = {
   repoList: async () => ({ repos: await Promise.all(core.load().repos.map(info)) }),
 
@@ -134,13 +181,44 @@ export const actions = {
     if (!dir) return { path: null };
     const top = await git(dir, ['rev-parse', '--show-toplevel']);
     if (top.code && /dubious ownership/.test(top.err)) throw new UserError(top.err);
-    return top.code ? { path: dir, needsInit: true } : remember(path.resolve(top.out));
+    return top.code ? withoutGit(dir) : remember(path.resolve(top.out));
   },
-  async repoInit({ path: dir }) {
-    dir = path.resolve(String(dir ?? ''));
-    if (!fs.existsSync(dir)) throw new UserError('Folder tidak ditemukan.');
+  repoCheck: ({ path: p }) => withoutGit(folder(p)),
+  async repoInit({ path: p, ignore }) {
+    const dir = newRepoDir(p);
     await must(dir, ['init', '-b', 'main']);
+    if (ignore === true && !fs.existsSync(path.join(dir, '.gitignore'))) fs.writeFileSync(path.join(dir, '.gitignore'), IGNORE, { flag: 'wx' });
     return remember(dir);
+  },
+  /** Menyambungkan folder tanpa Git ke repo yang sudah ada. File di folder tidak diubah; bedanya tampil sebagai perubahan. */
+  async repoConnect({ path: p, url, username }) {
+    const dir = newRepoDir(p), target = core.parseTarget(url);
+    if (!target.includes('/')) throw new UserError('Isi dengan owner/repo atau URL repo.');
+    if (!username) throw new UserError('Pilih akun dulu.');
+    const https = `https://github.com/${target}.git`, as = asAccount(https, username);
+    const head = await git(dir, [...as, 'ls-remote', '--symref', https, 'HEAD']);
+    if (head.code) throw new UserError(explain(head, username));
+    const main = head.out.match(/^ref: refs\/heads\/(\S+)\s+HEAD$/m)?.[1];
+    try {
+      await must(dir, ['init', '-b', main || 'main']);
+      await must(dir, ['remote', 'add', 'origin', https]);
+      if (main) {
+        const r = await git(dir, [...as, 'fetch', 'origin']);
+        if (r.code) throw new UserError(explain(r, username));
+        await must(dir, ['reset', '-q', '--mixed', 'refs/remotes/origin/' + main]);
+        await must(dir, ['branch', '-q', '--set-upstream-to', 'origin/' + main]);
+      }
+      await route(target, username);
+    } catch (e) {
+      fs.rmSync(path.join(dir, '.git'), { recursive: true, force: true }); // dibuat barusan di sini, jadi aman dibersihkan
+      throw e;
+    }
+    return remember(dir);
+  },
+  repoAdd({ paths }) {
+    const dirs = (Array.isArray(paths) ? paths : []).map(folder);
+    if (!dirs.length || !dirs.every(hasGit)) throw new UserError('Repo tidak ditemukan.');
+    dirs.forEach(remember);
   },
   repoForget({ path: p }) {
     const data = core.load();

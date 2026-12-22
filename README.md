@@ -29,6 +29,8 @@ Klik dua kali `9git.cmd`, atau jalankan `9git` di terminal. Untuk ikon di Deskto
 3. Pilih repo, centang file, isi pesan, klik **Commit** (atau Ctrl+Enter).
 4. Klik tombol di kanan atas. Warnanya mengikuti akun repo itu. Tulisannya berubah sesuai keadaan: Publikasikan, Push, Pull, atau Cek pembaruan.
 
+**Folder tanpa Git:** 9git memberi peringatan dan pilihan: mulai repo baru, sambungkan ke repo yang sudah ada di GitHub (file di laptop tidak diubah), atau tambahkan repo yang ada di dalam folder itu. Folder umum seperti Downloads tidak bisa dijadikan repo.
+
 Tanda di daftar repo: titik kuning berarti ada perubahan belum di-commit, panah atas belum di-push, panah bawah belum di-pull (menurut pengecekan terakhir).
 
 **Buang perubahan:** klik kanan file, atau centang beberapa file lalu klik ikon panah balik di atas daftar. Isi sebelumnya masuk Recycle Bin.
